@@ -24,7 +24,7 @@ import {
 
 const MIGRATION = '010_staff_roles_and_settings.sql';
 
-type TabKey = 'general' | 'homepage' | 'payments' | 'tax' | 'orders' | 'appointments' | 'social' | 'announcement';
+type TabKey = 'general' | 'homepage' | 'payments' | 'tax' | 'orders' | 'appointments' | 'announcement';
 
 // shortLabel is what phones show in the horizontally scrolling tab strip
 const TABS: { key: TabKey; label: string; shortLabel: string; icon: string }[] = [
@@ -34,7 +34,6 @@ const TABS: { key: TabKey; label: string; shortLabel: string; icon: string }[] =
   { key: 'tax', label: 'Tax Settings (GST)', shortLabel: 'Tax (GST)', icon: 'receipt_long' },
   { key: 'orders', label: 'Order Settings', shortLabel: 'Orders', icon: 'inventory' },
   { key: 'appointments', label: 'Video Appointments', shortLabel: 'Appointments', icon: 'videocam' },
-  { key: 'social', label: 'Social Media Settings', shortLabel: 'Social Media', icon: 'public' },
   { key: 'announcement', label: 'Announcement Bar', shortLabel: 'Announcement', icon: 'campaign' },
 ];
 
@@ -828,34 +827,7 @@ export default function AdminSettingsPage() {
                 </>
               )}
 
-              {tab === 'social' && (
-                <>
-                  <p className="text-xs text-[#2D2024]/55 -mt-2">Shown as icons in the store footer. Leave a field empty to hide that icon.</p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {(
-                      [
-                        ['instagram', 'Instagram', 'photo_camera'],
-                        ['facebook', 'Facebook', 'thumb_up'],
-                        ['youtube', 'YouTube', 'smart_display'],
-                        ['pinterest', 'Pinterest', 'push_pin'],
-                      ] as const
-                    ).map(([key, label, icon]) => (
-                      <div key={key}>
-                        <Label htmlFor={`so-${key}`}>{label}</Label>
-                        <IconInput
-                          id={`so-${key}`}
-                          icon={icon}
-                          type="url"
-                          inputMode="url"
-                          value={d.social[key]}
-                          onChange={(v) => set('social', key, v)}
-                          placeholder={`https://${key}.com/yourbrand`}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
+
 
               {tab === 'announcement' && (
                 <>

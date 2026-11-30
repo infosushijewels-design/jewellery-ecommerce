@@ -62,12 +62,11 @@ export default function Hero() {
             <video
               ref={videoRef}
               src={videoSrc}
-              poster={posterSrc}
               autoPlay
               loop
               muted
               playsInline
-              preload="metadata"
+              preload="auto"
               onError={handleVideoError}
               className="w-full h-full object-cover object-center pointer-events-none"
             />

@@ -9,14 +9,6 @@
 import { scoreProduct } from './catalogSearch';
 import type { PlannerProduct } from './supabase/queries';
 
-export const BUDGET_OPTIONS = [
-  { key: '10L', label: '₹10 Lakh' },
-  { key: '20L', label: '₹20 Lakh' },
-  { key: '50L', label: '₹50 Lakh' },
-  { key: '1Cr', label: '₹1 Crore' },
-] as const;
-export type BudgetKey = (typeof BUDGET_OPTIONS)[number]['key'];
-
 export const ITEM_OPTIONS = [
   { key: 'rings', label: 'Couple Rings', query: 'ring' },
   { key: 'mangalsutra', label: 'Mangalsutra', query: 'mangalsutra' },
@@ -65,8 +57,4 @@ export function matchesPlannerSelection(
   if (!styleKey) return true;
   const styleOpt = STYLE_OPTIONS.find((o) => o.key === styleKey);
   return !!styleOpt && scoreProduct(product, styleOpt.query, extra) > 0;
-}
-
-export function budgetLabel(key: BudgetKey | null): string | null {
-  return key ? BUDGET_OPTIONS.find((b) => b.key === key)?.label ?? null : null;
 }

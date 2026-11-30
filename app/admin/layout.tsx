@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/context/AuthContext';
-import { checkIsAdmin } from '@/lib/supabase/orderService';
+import { checkIsAdmin, invalidateAdminOrdersCache } from '@/lib/supabase/orderService';
 import { AdminAccessProvider, SUPER_ADMIN_ACCESS, loadAdminAccess, type AdminAccess } from '@/components/admin/AdminAccessContext';
 import { moduleForPath, type PermissionModule } from '@/lib/permissions';
 import { useStoreSettings } from '@/lib/hooks/useStoreSettings';
@@ -71,6 +71,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // New orders and Razorpay payment updates are written server-side (checkout,
+  // webhooks), outside the browser's reach to invalidate the orders cache
+  // directly. Rather than polling or re-fetching on every nav (which would undo
+  // the caching fix), treat "the admin panel just regained focus/visibility" as
+  // the moment to force the next orders read fresh -- covers checking email,
+  // another tab, or the Razorpay dashboard and coming back. Doesn't fetch
+  // anything itself: just marks the cache stale for whichever page reads it next.
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'hidden') return;
+      invalidateAdminOrdersCache();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
+  }, []);
+
   const handleSignOut = async () => {
     await signOut();
     router.push('/admin/login');
@@ -91,7 +111,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       title: 'Management',
       links: [
         { href: '/admin/customers', label: 'Customers', icon: 'group', module: 'customers' },
-        { href: '/admin/homepage-collections', label: 'Homepage Collections', icon: 'view_carousel', module: 'homepage_collections' },
+        { href: '/admin/homepage-collections', label: 'Collections', icon: 'view_carousel', module: 'homepage_collections' },
       ],
     },
     {
@@ -99,8 +119,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       links: [
         { href: '/admin/reviews', label: 'Reviews', icon: 'star', module: 'reviews' },
         { href: '/admin/inquiries', label: 'Contact Inquiries', icon: 'mail', module: 'inquiries' },
-        { href: '/admin/newsletter', label: 'Newsletter', icon: 'mark_email_read', module: 'inquiries' },
-        { href: '/admin/notifications', label: 'Email Notifications', icon: 'campaign', module: 'inquiries' },
         { href: '/admin/appointments', label: 'Video Appointments', icon: 'videocam', module: 'appointments' },
       ],
     },

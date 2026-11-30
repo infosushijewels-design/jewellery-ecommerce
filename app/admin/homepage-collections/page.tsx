@@ -214,7 +214,7 @@ export default function AdminHomepageCollectionsPage() {
 
       <PageHeader
         eyebrow="Management"
-        title="Homepage Collections"
+        title="Collections"
         subtitle={'Cards shown in the homepage "Explore Our Collections" carousel.'}
         actions={
           <>

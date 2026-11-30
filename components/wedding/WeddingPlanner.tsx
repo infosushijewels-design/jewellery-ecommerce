@@ -5,12 +5,10 @@ import Link from 'next/link';
 import { formatCurrency } from '@/lib/formatCurrency';
 import type { PlannerProduct } from '@/lib/supabase/queries';
 import {
-  BUDGET_OPTIONS,
   ITEM_OPTIONS,
   STYLE_OPTIONS,
   isPriceOnRequest,
   matchesPlannerSelection,
-  type BudgetKey,
   type ItemKey,
   type StyleKey,
 } from '@/lib/weddingPlanner';
@@ -39,7 +37,6 @@ function CheckGlyph() {
 const RESULTS_PAGE_SIZE = 8;
 
 export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] }) {
-  const [budget, setBudget] = useState<BudgetKey | null>(null);
   const [items, setItems] = useState<ItemKey[]>([]);
   const [style, setStyle] = useState<StyleKey | null>(null);
   const [styleTouched, setStyleTouched] = useState(false);
@@ -47,12 +44,11 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
   const [page, setPage] = useState(1);
   const resultsRef = useRef<HTMLDivElement>(null);
 
-  const budgetOpt = BUDGET_OPTIONS.find((b) => b.key === budget) || null;
   const styleOpt = STYLE_OPTIONS.find((s) => s.key === style) || null;
   const itemLabels = items.map((k) => ITEM_OPTIONS.find((o) => o.key === k)?.label).filter(Boolean) as string[];
-  // All three steps must be completed -- style counts as complete once the customer
-  // either picks a style or explicitly presses "No preference" (see pickStyle).
-  const ready = !!budget && items.length > 0 && styleTouched;
+  // Both steps must be completed -- style counts as complete once the customer either
+  // picks a style or explicitly presses "No preference" (see pickStyle).
+  const ready = items.length > 0 && styleTouched;
 
   const results = useMemo(() => {
     if (!hasSearched) return [];
@@ -107,7 +103,6 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
   const consultMessage = (pieceTitle?: string) => {
     const lines = [
       pieceTitle ? `Enquiring about: ${pieceTitle}` : 'Wedding jewellery planning enquiry',
-      budgetOpt ? `Budget: ${budgetOpt.label}` : null,
       itemLabels.length ? `Items: ${itemLabels.join(', ')}` : null,
       `Style: ${styleOpt ? styleOpt.label : 'No preference'}`,
     ].filter(Boolean);
@@ -127,7 +122,7 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
             Plan Your Wedding, <em className="italic text-secondary-fixed-dim not-italic font-serif">With Love</em>
           </h1>
           <p className="font-body-md text-body-md text-surface-dim mt-4 max-w-xl mx-auto leading-relaxed">
-            Three quick choices, and we&apos;ll curate jewellery suited to your day — or connect you directly with our atelier for anything bespoke.
+            Share your preferred items and style, and we&apos;ll curate jewellery suited to your day — or connect you directly with our atelier for anything bespoke.
           </p>
         </div>
       </section>
@@ -136,9 +131,6 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
       <div className="sticky top-[120px] lg:top-[150px] z-30 bg-surface border-b border-outline-variant/40 shadow-[0_6px_18px_-12px_rgba(22,11,14,0.25)]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 py-3 flex items-center gap-3 flex-wrap text-[13px]">
           <span className="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider flex-shrink-0">Your selections</span>
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${budgetOpt ? 'border-outline-variant bg-surface-container-low text-primary font-semibold' : 'border-dashed border-outline-variant/60 text-on-surface-variant italic'}`}>
-            {budgetOpt ? budgetOpt.label : 'Budget not set'}
-          </span>
           <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 ${itemLabels.length ? 'border-outline-variant bg-surface-container-low text-primary font-semibold' : 'border-dashed border-outline-variant/60 text-on-surface-variant italic'}`}>
             {itemLabels.length ? itemLabels.join(', ') : 'No items chosen'}
           </span>
@@ -157,42 +149,13 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
         </div>
       </div>
 
-      {/* Step 1: Budget */}
+      {/* Step 1: Items */}
       <section className="py-12 sm:py-16 border-b border-outline-variant/30">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
           <div className="text-center max-w-xl mx-auto mb-8 sm:mb-10">
             <span className="font-serif italic text-secondary text-sm">Step One</span>
-            <h2 className="font-headline-lg text-[24px] sm:text-[30px] font-serif text-primary mt-1.5">What&apos;s your total wedding jewellery budget?</h2>
-            <p className="font-body-sm text-body-sm text-on-surface-variant mt-2.5">
-              This is your combined budget across everything you select below — not the price of a single piece.
-            </p>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto">
-            {BUDGET_OPTIONS.map((opt) => {
-              const selected = budget === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => { setBudget(opt.key); resetSelection(); }}
-                  aria-pressed={selected}
-                  className={`rounded-sm border py-6 text-center transition-colors ${selected ? 'bg-primary border-primary' : 'bg-surface border-outline-variant/50 hover:border-secondary'}`}
-                >
-                  <span className={`block font-headline-sm text-[22px] sm:text-[26px] font-serif ${selected ? 'text-secondary-fixed-dim' : 'text-primary'}`}>{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Step 2: Items */}
-      <section className="py-12 sm:py-16 border-b border-outline-variant/30">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
-          <div className="text-center max-w-xl mx-auto mb-8 sm:mb-10">
-            <span className="font-serif italic text-secondary text-sm">Step Two</span>
             <h2 className="font-headline-lg text-[24px] sm:text-[30px] font-serif text-primary mt-1.5">What are you looking to find?</h2>
-            <p className="font-body-sm text-body-sm text-on-surface-variant mt-2.5">Select all that apply — we&apos;ll divide your budget across your choices.</p>
+            <p className="font-body-sm text-body-sm text-on-surface-variant mt-2.5">Select all that apply.</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto">
             {ITEM_OPTIONS.map((opt) => {
@@ -221,11 +184,11 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
         </div>
       </section>
 
-      {/* Step 3: Style */}
+      {/* Step 2: Style */}
       <section className="py-12 sm:py-16">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
           <div className="text-center max-w-xl mx-auto mb-8 sm:mb-10">
-            <span className="font-serif italic text-secondary text-sm">Step Three</span>
+            <span className="font-serif italic text-secondary text-sm">Step Two</span>
             <h2 className="font-headline-lg text-[24px] sm:text-[30px] font-serif text-primary mt-1.5">What speaks to you?</h2>
             <p className="font-body-sm text-body-sm text-on-surface-variant mt-2.5">Pick the palette that feels most like your day.</p>
           </div>
@@ -266,7 +229,7 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
               Curate My Selection
             </button>
             <p className="mt-2.5 text-[12px] text-on-surface-variant">
-              {ready ? 'Ready — press Curate My Selection to see matches.' : 'Pick a budget, at least one item, and a style (or skip) to continue.'}
+              {ready ? 'Ready — press Curate My Selection to see matches.' : 'Pick at least one item and a style (or skip) to continue.'}
             </p>
           </div>
         </div>
@@ -284,10 +247,10 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
               <div className="text-center max-w-2xl mx-auto mb-10">
                 <span className="font-label-sm text-label-sm text-secondary tracking-widest uppercase font-semibold">Your Curated Edit</span>
                 <h2 className="font-headline-lg text-[22px] sm:text-[28px] font-serif text-primary mt-1.5">
-                  {budgetOpt ? `Matches for your ${budgetOpt.label} selection` : 'Matches for your selections'}
+                  Curated for Your Special Day
                 </h2>
                 <p className="font-body-sm text-body-sm text-on-surface-variant mt-2.5">
-                  Prices shown are per piece — build your own combination within your total budget.
+                  Prices shown are per piece.
                 </p>
                 {orderedResults.length > 0 && (
                   <p className="font-label-sm text-label-sm text-on-surface-variant mt-3">
@@ -337,7 +300,7 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
                   <span className="font-label-sm text-label-sm text-secondary-fixed-dim tracking-widest uppercase font-semibold">Prefer a Human Touch?</span>
                   <h3 className="font-headline-sm text-[19px] font-serif text-surface mt-1.5">Book a private consultation with our atelier</h3>
                   <p className="font-body-sm text-body-sm text-surface-dim mt-2 leading-relaxed">
-                    We&apos;ll bring your budget, items, and style preferences into the conversation — no need to repeat yourself.
+                    We&apos;ll bring your item and style preferences into the conversation — no need to repeat yourself.
                   </p>
                 </div>
                 <Link

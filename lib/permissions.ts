@@ -13,7 +13,7 @@ export const PERMISSION_MODULES = [
   { key: 'products', label: 'Products', href: '/admin/products', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'categories', label: 'Categories', href: '/admin/categories', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'customers', label: 'Customers', href: '/admin/customers', actions: ['view'] },
-  { key: 'homepage_collections', label: 'Homepage Collections', href: '/admin/homepage-collections', actions: ['view', 'create', 'edit', 'delete'] },
+  { key: 'homepage_collections', label: 'Collections', href: '/admin/homepage-collections', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'reviews', label: 'Reviews', href: '/admin/reviews', actions: ['view', 'edit', 'delete'] },
   { key: 'inquiries', label: 'Contact Inquiries', href: '/admin/inquiries', actions: ['view', 'edit', 'delete'] },
   { key: 'appointments', label: 'Video Appointments', href: '/admin/appointments', actions: ['view', 'edit', 'delete'] },
@@ -52,8 +52,6 @@ export function hasPermission(perms: PermissionMap, module: PermissionModule, ac
 
 /** Admin screens that share another section's permission (Newsletter and bulk email are managed with Contact Inquiries). */
 const SHARED_ROUTE_MODULES: Record<string, PermissionModule> = {
-  '/admin/newsletter': 'inquiries',
-  '/admin/notifications': 'inquiries', // sending emails needs Contact Inquiries → edit
   '/admin/audit-logs': 'staff', // the activity log is visible to whoever may view Staff & Roles (the Super Admin)
 };
 

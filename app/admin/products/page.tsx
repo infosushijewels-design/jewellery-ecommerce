@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { adminCreateProduct, adminDeleteProduct, Product } from '@/lib/supabase/orderService';
+import { adminCreateProduct, adminDeleteProduct, getAllProductsAdmin, invalidateAdminProductsCache, Product } from '@/lib/supabase/orderService';
 import { useToast } from '@/lib/context/ToastContext';
 import { downloadCsv } from '@/lib/utils/csv';
 import { formatCurrency } from '@/lib/formatCurrency';
@@ -71,13 +71,16 @@ export default function AdminProductsPage() {
   async function loadData(isRefresh = false) {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
+    // An explicit refresh (button, or after a bulk import) must bypass the cache --
+    // the admin is asking for truly current data, not whatever's cached from before.
+    if (isRefresh) invalidateAdminProductsCache();
     const supabase = createClient();
     try {
-      const [prodRes, catRes] = await Promise.all([
-        supabase.from('products').select('*').order('created_at', { ascending: false }),
+      const [productsData, catRes] = await Promise.all([
+        getAllProductsAdmin(),
         supabase.from('categories').select('id, name').order('name'),
       ]);
-      setProducts(prodRes.data || []);
+      setProducts(productsData);
       setCategories(catRes.data || []);
       if (isRefresh) showToast('Products refreshed', 'success');
     } catch (err) {
@@ -130,6 +133,7 @@ export default function AdminProductsPage() {
       if (error) throw error;
       if (!data?.length) throw new Error('Permission denied — sign in with an admin account.');
       setProducts((prev) => prev.map((p) => (p.id === product.id ? { ...p, [field]: next } : p)));
+      invalidateAdminProductsCache();
       const label = field === 'is_featured' ? 'Featured' : 'New Arrival';
       showToast(`${label} ${next ? 'enabled' : 'removed'} for "${product.title}"`, 'success');
     } catch (err) {

@@ -1,5 +1,23 @@
 import { createClient } from './client';
 import { Database } from './database.types';
+import { cached, invalidateAdminCache } from './adminCache';
+
+// Cache keys for admin reads that multiple admin pages independently request
+// (see lib/supabase/adminCache.ts for the caching/invalidation contract).
+const ADMIN_ORDERS_CACHE_KEY = 'admin-orders';
+const ADMIN_PRODUCTS_CACHE_KEY = 'admin-products-full';
+
+// Orders get a shorter TTL than products: new orders and Razorpay payment
+// updates are written server-side (app/api/orders/route.ts, app/api/razorpay/*),
+// outside the browser's reach to call invalidateAdminOrdersCache() directly, so
+// this TTL is the backstop for "admin never switches tabs/windows while a new
+// order comes in." The visibility/focus-triggered invalidation wired in
+// AdminLayout (components covering every admin page) handles the much more
+// common case -- admin checks email/Razorpay/another tab and comes back --
+// instantly rather than waiting out the TTL. Products are unaffected: nothing
+// about them is written outside the admin's own already-cache-invalidating
+// actions, so their TTL stays at the longer default.
+const ADMIN_ORDERS_TTL_MS = 20_000;
 export type Order = Database['public']['Tables']['orders']['Row'];
 export type OrderItem = Database['public']['Tables']['order_items']['Row'];
 export type Profile = Database['public']['Tables']['profiles']['Row'];
@@ -394,19 +412,30 @@ export async function getOrderById(identifier: string, trackingToken?: string | 
 }
 
 /**
- * Admin: Fetch all orders across all customers
+ * Admin: Fetch all orders across all customers.
+ *
+ * The full orders+items read, cached (see adminCache.ts) because Dashboard, the
+ * Orders page and the Customers page (via getAdminCustomers) each independently
+ * need the whole table -- without this they re-ran this same unpaginated,
+ * joined query on every single admin page switch.
  */
+async function fetchAllOrdersFromSupabase() {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*, items:order_items(*)')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
 export async function getAllOrdersAdmin(): Promise<FullOrder[]> {
   const local = getLocalOrders();
-  const supabase = createClient();
 
   try {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*, items:order_items(*)')
-      .order('created_at', { ascending: false });
+    const data = await cached(ADMIN_ORDERS_CACHE_KEY, fetchAllOrdersFromSupabase, ADMIN_ORDERS_TTL_MS);
 
-    if (error || !data || data.length === 0) {
+    if (!data || data.length === 0) {
       return local;
     }
 
@@ -423,6 +452,17 @@ export async function getAllOrdersAdmin(): Promise<FullOrder[]> {
   } catch {
     return local;
   }
+}
+
+/**
+ * Call after any admin-initiated order status/payment change, or when the admin
+ * panel regains focus/visibility, so the next read is forced fresh rather than
+ * waiting out ADMIN_ORDERS_TTL_MS. Orders created or payment-linked server-side
+ * (app/api/orders/route.ts, app/api/razorpay/*) can't call this directly, which
+ * is exactly why AdminLayout also calls it on focus/visibility change.
+ */
+export function invalidateAdminOrdersCache() {
+  invalidateAdminCache(ADMIN_ORDERS_CACHE_KEY);
 }
 
 /**
@@ -444,6 +484,8 @@ export async function updateOrderStatus(orderId: string, status: Order['status']
     const { error } = isUuid ? await query.eq('id', orderId) : await query.eq('order_number', orderId);
     if (error) {
       console.warn('Error updating status in Supabase:', error.message);
+    } else {
+      invalidateAdminCache(ADMIN_ORDERS_CACHE_KEY);
     }
     return true;
   } catch {
@@ -470,7 +512,11 @@ export async function updateOrderPaymentStatus(orderId: string, paymentStatus: O
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
     const query = supabase.from('orders').update({ payment_status: paymentStatus, updated_at: new Date().toISOString() });
     const { error } = isUuid ? await query.eq('id', orderId) : await query.eq('order_number', orderId);
-    if (error) console.warn('Error updating payment status in Supabase:', error.message);
+    if (error) {
+      console.warn('Error updating payment status in Supabase:', error.message);
+    } else {
+      invalidateAdminCache(ADMIN_ORDERS_CACHE_KEY);
+    }
     return true;
   } catch {
     return true;
@@ -532,29 +578,47 @@ function pctChange(current: number, previous: number): number {
 }
 
 /**
+ * Admin: full product catalogue, cached (see adminCache.ts) because both the
+ * Dashboard and the Products page independently need every column of every
+ * product -- without this they re-ran this same unpaginated query separately.
+ */
+export async function getAllProductsAdmin(): Promise<Product[]> {
+  const data = await cached(ADMIN_PRODUCTS_CACHE_KEY, async () => {
+    const supabase = createClient();
+    const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    return data;
+  });
+  return data || [];
+}
+
+/** Call after any admin product create/update/delete so the next read is forced fresh. */
+export function invalidateAdminProductsCache() {
+  invalidateAdminCache(ADMIN_PRODUCTS_CACHE_KEY);
+}
+
+/**
  * Admin: Fetch the full dashboard overview — revenue/orders/customers/products
  * with month-over-month % change, a 6-month sales trend, recent orders,
  * top-selling products (by units sold), and low-stock alerts (stock < 5).
  */
 export async function getAdminDashboardOverview(): Promise<DashboardOverview> {
   const supabase = createClient();
-  const orders = await getAllOrdersAdmin();
 
-  let products: Product[] = [];
-  try {
-    const { data } = await supabase.from('products').select('*');
-    products = data || [];
-  } catch {
-    products = [];
-  }
+  // Independent reads -- previously sequential, so dashboard load time was the
+  // sum of all three instead of the slowest one.
+  const [orders, products, categoriesRes] = await Promise.all([
+    getAllOrdersAdmin(),
+    // Isolated like the other two reads: a products failure here must not also wipe out
+    // orders/categories, matching the original per-section try/catch behavior.
+    getAllProductsAdmin().catch(() => [] as Product[]),
+    supabase.from('categories').select('id, name').then(
+      (res) => res,
+      () => ({ data: null, error: null })
+    ),
+  ]);
 
-  let categories: { id: string; name: string }[] = [];
-  try {
-    const { data } = await supabase.from('categories').select('id, name');
-    categories = data || [];
-  } catch {
-    categories = [];
-  }
+  const categories: { id: string; name: string }[] = categoriesRes.data || [];
 
   const now = new Date();
   const startOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
@@ -783,7 +847,10 @@ export async function adminCreateProduct(product: Record<string, unknown>): Prom
   try {
     // 1. Try full insert
     const { data, error } = await supabase.from('products').insert(product as ProductInsert).select('id').single();
-    if (!error) return { success: true, id: data?.id };
+    if (!error) {
+      invalidateAdminProductsCache();
+      return { success: true, id: data?.id };
+    }
 
     // 2. If column error (e.g. available_sizes, mrp, stock not in schema yet), fallback to baseline columns
     if (error.message.includes('column') || error.message.includes('schema cache')) {
@@ -803,6 +870,7 @@ export async function adminCreateProduct(product: Record<string, unknown>): Prom
       };
       const { data: retryData, error: retryError } = await supabase.from('products').insert(baselinePayload as ProductInsert).select('id').single();
       if (retryError) return { success: false, error: retryError.message };
+      invalidateAdminProductsCache();
       return { success: true, id: retryData?.id };
     }
 
@@ -864,7 +932,10 @@ export async function adminUpdateProduct(id: string, product: Record<string, unk
   const supabase = createClient();
   try {
     const { error } = await supabase.from('products').update(product as ProductUpdate).eq('id', id);
-    if (!error) return { success: true };
+    if (!error) {
+      invalidateAdminProductsCache();
+      return { success: true };
+    }
 
     // Fallback to baseline columns if column doesn't exist
     if (error.message.includes('column') || error.message.includes('schema cache')) {
@@ -884,6 +955,7 @@ export async function adminUpdateProduct(id: string, product: Record<string, unk
       };
       const { error: retryError } = await supabase.from('products').update(baselinePayload as ProductUpdate).eq('id', id);
       if (retryError) return { success: false, error: retryError.message };
+      invalidateAdminProductsCache();
       return { success: true };
     }
 
@@ -898,6 +970,7 @@ export async function adminDeleteProduct(id: string): Promise<{ success: boolean
   try {
     const { error } = await supabase.from('products').delete().eq('id', id);
     if (error) return { success: false, error: error.message };
+    invalidateAdminProductsCache();
     return { success: true };
   } catch (e) {
     return { success: false, error: errorMessage(e) || 'Failed to delete product' };
