@@ -16,7 +16,9 @@ import {
 export const maxDuration = 60;
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB (selfie and product photo)
-const GEMINI_TIMEOUT_MS = 40_000; // per attempt — leaves room for one retry plus the image download inside maxDuration
+const GEMINI_TIMEOUT_MS = 40_000; // ceiling for a single attempt
+const TOTAL_BUDGET_MS = 55_000; // everything must finish inside maxDuration
+const MIN_RETRY_MS = 12_000; // no point starting the backup model with less than this left
 const IMAGE_FETCH_TIMEOUT_MS = 8_000;
 const RATE_LIMITS = { perIpPerHour: 10, globalPerHour: 300 };
 
@@ -59,7 +61,8 @@ async function generateWith(
   modelName: string,
   selfie: { mimeType: string; data: string },
   product: { mimeType: string; data: string },
-  category: string | null
+  category: string | null,
+  timeoutMs: number
 ): Promise<{ image: GeneratedImage | null; text: string | null }> {
   const interaction = await ai.interactions.create(
     {
@@ -69,9 +72,10 @@ async function generateWith(
         { type: 'image', mime_type: product.mimeType, data: product.data },
         { type: 'text', text: compositePrompt(category) },
       ],
-      response_format: { type: 'image', mime_type: 'image/png' },
+      // JPEG at 1K keeps the JSON reply well under Vercel's ~4.5MB response limit (a 2K PNG can exceed it).
+      response_format: { type: 'image', mime_type: 'image/jpeg', image_size: '1K' },
     },
-    { timeout_ms: GEMINI_TIMEOUT_MS }
+    { timeout_ms: timeoutMs }
   );
 
   if (interaction.status === 'failed') {
@@ -81,7 +85,7 @@ async function generateWith(
 
   const outputImage = interaction.output_image;
   return {
-    image: outputImage?.data ? { mimeType: outputImage.mime_type || 'image/png', data: outputImage.data } : null,
+    image: outputImage?.data ? { mimeType: outputImage.mime_type || 'image/jpeg', data: outputImage.data } : null,
     text: interaction.output_text ?? null,
   };
 }
@@ -151,11 +155,15 @@ export async function POST(req: Request) {
     const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_GEMINI_FALLBACK_MODEL;
     const models = fallback && fallback !== primary ? [primary, fallback] : [primary];
 
+    const startedAt = Date.now();
+    const selfieInline = { mimeType: selfieType.mimeType, data: Buffer.from(selfieBytes).toString('base64') };
     let result: { image: GeneratedImage | null; text: string | null } | null = null;
     const failures: GeminiFailure[] = [];
     for (const modelName of models) {
+      const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+      if (failures.length > 0 && remaining < MIN_RETRY_MS) break;
       try {
-        result = await generateWith(ai, modelName, { mimeType: selfieType.mimeType, data: Buffer.from(selfieBytes).toString('base64') }, productImage, categoryName);
+        result = await generateWith(ai, modelName, selfieInline, productImage, categoryName, Math.min(GEMINI_TIMEOUT_MS, remaining));
         break;
       } catch (err) {
         const failure = classifyGeminiError(err);

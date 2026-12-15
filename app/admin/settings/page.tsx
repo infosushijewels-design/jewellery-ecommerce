@@ -378,8 +378,6 @@ export default function AdminSettingsPage() {
     if (ap.daysAhead < 1 || ap.daysAhead > 60) return { tab: 'appointments', message: 'Booking window must be between 1 and 60 days' };
     if (ap.minLeadHours > 72) return { tab: 'appointments', message: 'Minimum notice can be at most 72 hours' };
     if (ap.closedDays.length >= 7) return { tab: 'appointments', message: 'Leave at least one day open for appointments' };
-    const badUrl = Object.entries(s.social).find(([, url]) => url.trim() && !/^https?:\/\//i.test(url.trim()));
-    if (badUrl) return { tab: 'social', message: `${badUrl[0]} link must start with https://` };
     return null;
   }
 

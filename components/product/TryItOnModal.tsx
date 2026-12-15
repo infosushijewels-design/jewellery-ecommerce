@@ -11,6 +11,25 @@ interface TryItOnModalProps {
   category?: string | null;
 }
 
+const MAX_UPLOAD_EDGE = 1280;
+
+/** Shrinks a phone photo to a ~1280px JPEG so the upload stays far below Vercel's request-size limit. Falls back to the original if the browser can't decode it. */
+async function downscaleImage(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_UPLOAD_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    return blob ? new File([blob], 'selfie.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file;
+  }
+}
+
 export default function TryItOnModal({ isOpen, onClose, productTitle, productImageUrl, category }: TryItOnModalProps) {
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
@@ -61,7 +80,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
 
     try {
       const formData = new FormData();
-      formData.append('selfie', selfieFile);
+      formData.append('selfie', await downscaleImage(selfieFile));
       formData.append('productImageUrl', productImageUrl);
       if (category) formData.append('category', category);
 
