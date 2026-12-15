@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/lib/context/ToastContext';
 
 interface TryItOnModalProps {
@@ -11,7 +11,7 @@ interface TryItOnModalProps {
   category?: string | null;
 }
 
-const MAX_UPLOAD_EDGE = 1280;
+const MAX_UPLOAD_EDGE = 1024;
 
 /** Shrinks a phone photo to a ~1280px JPEG so the upload stays far below Vercel's request-size limit. Falls back to the original if the browser can't decode it. */
 async function downscaleImage(file: File): Promise<File> {
@@ -28,6 +28,109 @@ async function downscaleImage(file: File): Promise<File> {
   } catch {
     return file;
   }
+}
+
+const STAGES = [
+  { at: 0, icon: 'photo_camera', text: 'Preparing your photo' },
+  { at: 4, icon: 'diamond', text: 'Studying the jewellery details' },
+  { at: 9, icon: 'face_retouching_natural', text: 'Fitting it on you' },
+  { at: 16, icon: 'light_mode', text: 'Matching light, shadows & shine' },
+  { at: 25, icon: 'auto_awesome', text: 'Adding the final touches' },
+  { at: 40, icon: 'hourglass_top', text: 'Almost there — taking a little longer than usual' },
+];
+
+/** Animated "AI is working" state: shimmering selfie, scan line, sparkles, staged messages and an eased progress bar. */
+function TryOnLoader({ selfiePreview, productImageUrl }: { selfiePreview: string | null; productImageUrl: string }) {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const id = setInterval(() => setSeconds((Date.now() - start) / 1000), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  // Eases toward 92% so the bar keeps moving but never claims to be finished early
+  const progress = Math.round(92 * (1 - Math.exp(-seconds / 14)));
+  const stage = [...STAGES].reverse().find((s) => seconds >= s.at) ?? STAGES[0];
+
+  return (
+    <div className="space-y-4" role="status" aria-live="polite">
+      <style>{`
+        @keyframes tryon-scan { 0% { top: -10%; } 100% { top: 100%; } }
+        @keyframes tryon-shimmer { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+        @keyframes tryon-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(90deg); } }
+        @keyframes tryon-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+        @keyframes tryon-fade { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) { .tryon-anim { animation: none !important; } }
+      `}</style>
+
+      <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-secondary/40 bg-surface-container-low">
+        {selfiePreview && (
+          <img src={selfiePreview} alt="" className="w-full h-full object-cover scale-105 blur-[3px] brightness-90" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-primary/10 via-transparent to-primary/30" />
+
+        {/* shimmer sweep */}
+        <div
+          className="tryon-anim absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent -skew-x-12"
+          style={{ animation: 'tryon-shimmer 2.2s ease-in-out infinite' }}
+        />
+        {/* scan line */}
+        <div
+          className="tryon-anim absolute left-0 right-0 h-16 bg-gradient-to-b from-transparent via-[#D4AF6A]/45 to-transparent border-b border-[#D4AF6A]/70"
+          style={{ animation: 'tryon-scan 2.8s linear infinite' }}
+        />
+        {/* sparkles */}
+        {[
+          ['12%', '18%', '0s'],
+          ['78%', '24%', '0.5s'],
+          ['26%', '68%', '1s'],
+          ['70%', '74%', '1.5s'],
+          ['48%', '40%', '0.8s'],
+        ].map(([left, top, delay], i) => (
+          <span
+            key={i}
+            className="tryon-anim material-symbols-outlined absolute text-[22px] text-[#F5DFA3] drop-shadow"
+            style={{ left, top, animation: `tryon-twinkle 2s ease-in-out ${delay} infinite` }}
+          >
+            auto_awesome
+          </span>
+        ))}
+
+        {/* the jewellery being fitted */}
+        <div
+          className="tryon-anim absolute bottom-3 left-3 flex items-center gap-2 bg-surface/90 backdrop-blur-sm rounded-full pl-1 pr-3 py-1 shadow-md"
+          style={{ animation: 'tryon-float 2.4s ease-in-out infinite' }}
+        >
+          <img src={productImageUrl} alt="" className="w-8 h-8 rounded-full object-cover border border-outline-variant/40" />
+          <span className="font-label-sm text-label-sm text-primary">Fitting on you…</span>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <p
+            key={stage.text}
+            className="tryon-anim flex items-center gap-2 font-label-md text-label-md text-primary"
+            style={{ animation: 'tryon-fade 0.4s ease-out' }}
+          >
+            <span className="material-symbols-outlined text-[18px] text-secondary">{stage.icon}</span>
+            {stage.text}
+          </p>
+          <span className="font-label-sm text-label-sm text-on-surface-variant tabular-nums">{progress}%</span>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-surface-container overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#D4AF6A] to-[#B99A62] transition-[width] duration-500 ease-out"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <p className="font-body-sm text-body-sm text-outline">
+          Creating a realistic preview takes about 15–30 seconds. Please keep this window open.
+        </p>
+      </div>
+    </div>
+  );
 }
 
 export default function TryItOnModal({ isOpen, onClose, productTitle, productImageUrl, category }: TryItOnModalProps) {
@@ -135,7 +238,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
 
         <div className="p-5 sm:p-6 space-y-5">
           {/* Upload / Preview Area */}
-          {resultImage ? (
+          {isProcessing ? (
+            <TryOnLoader selfiePreview={selfiePreview} productImageUrl={productImageUrl} />
+          ) : resultImage ? (
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-surface-container-low">
               <img src={resultImage} alt={`${productTitle} try-on preview`} className="w-full h-full object-cover" />
               <button

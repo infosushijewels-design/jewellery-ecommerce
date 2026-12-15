@@ -78,10 +78,10 @@ const navLinks: NavItem[] = [
       {
         heading: 'Shop by Style',
         links: [
-          { label: 'Lightweight Necklaces', href: '/category/necklaces?style=lightweight' },
-          { label: 'Everyday Pendants', href: '/category/necklaces?style=pendants' },
-          { label: 'Statement Pieces', href: '/category/necklaces?style=statement' },
-          { label: 'Mangalsutras', href: '/category/necklaces?style=mangalsutra' },
+          { label: 'Lightweight Necklaces', href: '/category/pendants-2f69?style=lightweight' },
+          { label: 'Everyday Pendants', href: '/category/pendants-2f69' },
+          { label: 'Statement Pieces', href: '/category/pendants-2f69?style=statement' },
+          { label: 'Mangalsutras', href: '/category/mangalsutra-dc84' },
         ],
       },
       {
@@ -102,7 +102,6 @@ const navLinks: NavItem[] = [
         heading: 'Shop by Style',
         links: [
           { label: 'Tennis Bracelets', href: '/category/bracelets?style=tennis' },
-          { label: 'Charm Bracelets', href: '/category/bracelets?style=charm' },
         ],
       },
       {
@@ -122,7 +121,6 @@ const navLinks: NavItem[] = [
       {
         heading: 'Shop by Style',
         links: [
-          { label: 'Traditional Bangles', href: '/category/bangles?style=traditional' },
           { label: 'Diamond Bangles', href: '/category/bangles?style=diamond' },
           { label: 'Gold Bangles', href: '/category/bangles?style=gold' },
         ],
@@ -132,13 +130,10 @@ const navLinks: NavItem[] = [
         links: [
           { label: 'Yellow Gold', href: '/category/bangles?metal=18k-yellow' },
           { label: 'Rose Gold', href: '/category/bangles?metal=18k-rose' },
-          { label: 'White Gold', href: '/category/bangles?metal=18k-white' },
-          { label: '22K Gold', href: '/category/bangles?metal=22k-gold' },
         ],
       },
     ],
   },
-  { label: 'Collections', href: '/collections' },
   { label: 'Offers', href: '/#festive-offer', highlight: true },
   { label: 'Plan Your Wedding', href: '/plan-your-wedding', icon: 'favorite_border' },
 ];

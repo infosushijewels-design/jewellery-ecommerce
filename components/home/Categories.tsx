@@ -14,7 +14,6 @@ const GENERIC_PLACEHOLDER = 'https://lh3.googleusercontent.com/aida-public/AB6AX
 // Curated shortcuts that are searches rather than database categories.
 const SHORTCUTS: CategoryItem[] = [
   { name: 'Solitaires', href: '/search?q=solitaire', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAYaFTGzA8QjnJ4sd8JPMjITqQ-LuydJBs8Y0mKciPl4t2hHGx9c7CaXWLCrod9RC_lnHX5ElH_fXKjVsTpK72-RlqoXAiQpaqPMOzhtqZat2tF3DJgpogAV-Mf6zn_5tq40aB9mqGl8vYa65O7lgIOpQlB98kREKS8Id7cDFHRx0gQmS4qyilcfwo_aCmb3peyI0mb485mu_Dsk91uhIbk5B8CvGzbIR1DKi-1e4YPuzNTAyq8RVZamQ' },
-  { name: 'Mangalsutras', href: '/category/necklaces?style=mangalsutra', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDbTDRspPlaZdrt95j9IdK0vFArW_cjhYuuq-_OOoAoAHMD9-W-EwaMe839rg5ziZOf2nYNBaM5AMSnoKxGJ8Ryo6Dan-OCcf8XDjTgEPLJjFGAi73gNszawfDgQ234-xm4uVu643VXBrj9euiTvAoS76jwNmCvicXXEDEzht017mFmVjQGiF7hYkWqYDJAt6m-QYmIJgP3GmyVP3zylg7GqZM6RlE3zxL5G2R7kvd5KErY8QPih0QpBg' },
 ];
 
 // Approved homepage "Shop by Category" set, in display order. Other active
@@ -26,7 +25,9 @@ export default async function Categories() {
   const categories = await getHomeCategories();
   const allItems: CategoryItem[] = [
     ...categories.map((c) => ({
-      name: c.name,
+      // The database category is "Mangalsutra"; the homepage label is plural. It uses the
+      // real category page and the category's own product photo.
+      name: c.name === 'Mangalsutra' ? 'Mangalsutras' : c.name,
       href: c.href,
       image: c.image || PLACEHOLDER_IMAGES[c.name] || GENERIC_PLACEHOLDER,
     })),

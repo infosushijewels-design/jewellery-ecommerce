@@ -34,27 +34,27 @@ function matchesCategory(product: Product, slug: string, categoriesById: Map<str
   return new RegExp(`\\b${wanted}(e?s)?\\b`, 'i').test(product.title);
 }
 
-const METAL_MATCHERS: Record<MetalKey, string[]> = {
-  '18k-yellow': ['18k yellow', 'yellow gold'],
-  '18k-rose': ['18k rose', 'rose gold', 'blush rose'],
-  '18k-white': ['18k white', 'white gold'],
-  '22k-gold': ['22k'],
-  platinum: ['platinum'],
+// Materials are free text and often list several metals, e.g.
+// "18K &14K YELLOW & ROSE &WHITE GOLD GOLD & DIAMOND", so match each
+// colour on its own word and let one product belong to several metals.
+const METAL_MATCHERS: Record<MetalKey, RegExp> = {
+  '18k-yellow': /\byellow\b/i,
+  '18k-rose': /\brose\b|\bblush\b/i,
+  '18k-white': /\bwhite\b/i,
+  '22k-gold': /\b22\s?k/i,
+  platinum: /\bplatinum\b/i,
 };
 
 const GEMSTONE_KEYWORDS = ['pearl', 'emerald', 'ruby', 'sapphire', 'gemstone', 'gem'];
 
-function classifyMetal(material: string): MetalKey | null {
-  const lower = material.toLowerCase();
-  for (const key of Object.keys(METAL_MATCHERS) as MetalKey[]) {
-    if (METAL_MATCHERS[key].some((token) => lower.includes(token))) return key;
-  }
-  return null;
+function classifyMetals(material: string): MetalKey[] {
+  return (Object.keys(METAL_MATCHERS) as MetalKey[]).filter((key) => METAL_MATCHERS[key].test(material));
 }
 
 function classifyGemstone(product: Product): GemstoneKey {
   const haystack = `${product.material} ${product.certification ?? ''} ${product.title}`.toLowerCase();
-  if (haystack.includes('diamond')) return 'solitaire';
+  // 'dimaond' = the misspelling used in the product data ("Gold & Dimaond")
+  if (haystack.includes('diamond') || haystack.includes('dimaond')) return 'solitaire';
   if (GEMSTONE_KEYWORDS.some((token) => haystack.includes(token))) return 'gemstone';
   return 'plain-gold';
 }
@@ -62,10 +62,16 @@ function classifyGemstone(product: Product): GemstoneKey {
 export default function ProductCatalog({
   products,
   categories = [],
+  filterVariant = 'default',
+  styleOptions,
 }: {
   products: Product[];
   /** Needed for ?category= filtering (e.g. New Arrivals → Latest Bangles) */
   categories?: CatalogCategory[];
+  /** 'chips' renders pill-style filters (Rings page) */
+  filterVariant?: 'default' | 'chips';
+  /** Style chips shown with the chips variant (keys from STYLE_FILTERS) */
+  styleOptions?: { key: string; label: string }[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -125,7 +131,7 @@ export default function ProductCatalog({
   const scoped = useMemo(
     () =>
       products.filter(
-        (p) => (!categoryParam || matchesCategory(p, categoryParam, categoriesById)) && (!styleParam || matchesStyle(p, styleParam))
+        (p) => (!categoryParam || matchesCategory(p, categoryParam, categoriesById)) && (!styleParam || matchesStyle(p, styleParam, [categoriesById.get(p.category_id ?? '')?.name ?? '']))
       ),
     [products, categoryParam, styleParam, categoriesById]
   );
@@ -134,7 +140,7 @@ export default function ProductCatalog({
     () =>
       scoped.map((product) => ({
         product,
-        metalKey: classifyMetal(product.material),
+        metalKeys: classifyMetals(product.material),
         gemstoneKey: classifyGemstone(product),
       })),
     [scoped]
@@ -143,7 +149,7 @@ export default function ProductCatalog({
   const metalCounts = useMemo(() => {
     const counts = {} as Record<MetalKey, number>;
     METAL_OPTIONS.forEach((option) => {
-      counts[option.key] = classified.filter((item) => item.metalKey === option.key).length;
+      counts[option.key] = classified.filter((item) => item.metalKeys.includes(option.key)).length;
     });
     return counts;
   }, [classified]);
@@ -158,7 +164,7 @@ export default function ProductCatalog({
 
   const filteredProducts = useMemo(() => {
     return classified
-      .filter(({ metalKey }) => selectedMetals.length === 0 || (metalKey && selectedMetals.includes(metalKey)))
+      .filter(({ metalKeys }) => selectedMetals.length === 0 || metalKeys.some((key) => selectedMetals.includes(key)))
       .filter(({ gemstoneKey }) => selectedGemstones.length === 0 || selectedGemstones.includes(gemstoneKey))
       .map(({ product }) => product);
   }, [classified, selectedMetals, selectedGemstones]);
@@ -178,6 +184,10 @@ export default function ProductCatalog({
         resultCount={filteredProducts.length}
         activeFilterCount={activeFilterCount}
         onClearAll={handleClearAll}
+        variant={filterVariant}
+        styleOptions={styleOptions}
+        selectedStyle={styleParam}
+        onStyleToggle={(key) => updateParams({ style: styleParam === key ? null : key })}
       />
 
       <section aria-label="Catalog" className="lg:col-span-9">

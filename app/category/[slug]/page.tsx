@@ -8,9 +8,61 @@ import Link from 'next/link';
 
 export const revalidate = 0;
 
-export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
+// Categories that use pill-style filters, with their Style chips (keys from STYLE_FILTERS,
+// same ones the header mega menu links to).
+const CHIP_STYLE_OPTIONS: Record<string, { key: string; label: string }[]> = {
+  rings: [
+    { key: 'engagement', label: 'Engagement' },
+    { key: 'solitaire', label: 'Solitaire' },
+    { key: 'bands', label: 'Bands' },
+  ],
+  earrings: [
+    { key: 'studs', label: 'Studs' },
+    { key: 'hoops', label: 'Hoops' },
+    { key: 'drops', label: 'Drops & Dangles' },
+    { key: 'chandeliers', label: 'Chandeliers' },
+  ],
+  // Only "Chain necklace" products carry style info in their title (the others are all titled
+  // "neck-line"); pendants and mangalsutras live in their own categories.
+  necklaces: [{ key: 'chain', label: 'Chain' }],
+  bracelets: [
+    { key: 'tennis', label: 'Tennis' },
+  ],
+  'pendants-2f69': [
+    { key: 'lightweight', label: 'Lightweight' },
+    { key: 'statement', label: 'Statement' },
+    { key: 'diamond', label: 'Diamond' },
+    { key: 'gold', label: 'Gold' },
+  ],
+  'mangalsutra-dc84': [
+    { key: 'traditional', label: 'Traditional' },
+    { key: 'lightweight', label: 'Lightweight' },
+    { key: 'diamond', label: 'Diamond' },
+    { key: 'gold', label: 'Gold' },
+  ],
+  bangles: [
+    { key: 'diamond', label: 'Diamond' },
+    { key: 'gold', label: 'Gold' },
+  ],
+};
+
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ style?: string }>;
+}) {
   const { slug } = await params;
-  const [{ category, products }, categories] = await Promise.all([getProductsByCategorySlug(slug), getCategoryList()]);
+  const { style } = await searchParams;
+  const [{ category, products: categoryProducts }, categories] = await Promise.all([getProductsByCategorySlug(slug), getCategoryList()]);
+
+  // Mangalsutras live in their own category but are offered as a style under Necklaces.
+  let products = categoryProducts;
+  if (slug === 'necklaces' && style === 'mangalsutra') {
+    const mangalsutra = categories.find((c) => /mangalsutra/i.test(c.name));
+    if (mangalsutra) products = [...products, ...(await getProductsByCategorySlug(mangalsutra.slug)).products];
+  }
 
   if (!category) {
     return (
@@ -68,7 +120,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           </div>
         ) : (
           <Suspense fallback={null}>
-            <ProductCatalog products={products} categories={categories} />
+            <ProductCatalog
+              products={products}
+              categories={categories}
+              filterVariant={CHIP_STYLE_OPTIONS[slug] ? 'chips' : 'default'}
+              styleOptions={CHIP_STYLE_OPTIONS[slug]}
+            />
           </Suspense>
         )}
       </main>

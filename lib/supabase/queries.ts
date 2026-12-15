@@ -361,3 +361,19 @@ export async function getHomeCategories(): Promise<HomeCategory[]> {
     image: c.image_url || coverFallback.get(c.id) || null,
   }));
 }
+
+/** slug -> image_url for the given products (used for homepage banners that show a real piece). */
+export async function getProductImagesBySlugs(slugs: string[]): Promise<Record<string, string>> {
+  if (slugs.length === 0) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('products').select('slug, image_url').in('slug', slugs);
+  if (error) {
+    console.error('Error fetching product images by slug:', error);
+    return {};
+  }
+  const images: Record<string, string> = {};
+  (data || []).forEach((p) => {
+    if (p.image_url) images[p.slug] = p.image_url;
+  });
+  return images;
+}

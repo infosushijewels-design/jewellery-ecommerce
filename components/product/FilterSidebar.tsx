@@ -29,6 +29,53 @@ interface FilterSidebarProps {
   resultCount: number;
   activeFilterCount: number;
   onClearAll: () => void;
+  /** 'chips' = pill-style filter groups (used on the Rings page); default keeps checkbox lists */
+  variant?: 'default' | 'chips';
+  /** Style chips (chips variant only) — single-select, backed by the ?style= param */
+  styleOptions?: { key: string; label: string }[];
+  selectedStyle?: string | null;
+  onStyleToggle?: (key: string) => void;
+}
+
+function ChipGroup({
+  title,
+  options,
+  isSelected,
+  onToggle,
+  counts,
+}: {
+  title: string;
+  options: { key: string; label: string }[];
+  isSelected: (key: string) => boolean;
+  onToggle: (key: string) => void;
+  counts?: Record<string, number>;
+}) {
+  return (
+    <div className="space-y-3">
+      <span className="font-label-md text-label-md text-on-surface-variant block">{title}</span>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const selected = isSelected(option.key);
+          const empty = counts !== undefined && (counts[option.key] ?? 0) === 0 && !selected;
+          return (
+            <button
+              key={option.key}
+              type="button"
+              onClick={() => onToggle(option.key)}
+              aria-pressed={selected}
+              className={`px-4 py-2 rounded-full border text-body-sm font-body-sm transition-colors ${
+                selected
+                  ? 'bg-primary text-surface border-primary'
+                  : 'bg-surface border-outline-variant/70 text-primary hover:border-primary'
+              } ${empty ? 'opacity-40' : ''}`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export default function FilterSidebar({
@@ -41,8 +88,13 @@ export default function FilterSidebar({
   resultCount,
   activeFilterCount,
   onClearAll,
+  variant = 'default',
+  styleOptions,
+  selectedStyle,
+  onStyleToggle,
 }: FilterSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const chips = variant === 'chips';
 
   const sidebarContent = (
     <div className="space-y-6">
@@ -66,6 +118,35 @@ export default function FilterSidebar({
         </span>
       </div>
 
+      {chips && (
+        <>
+          <ChipGroup
+            title="Metal type"
+            options={METAL_OPTIONS}
+            isSelected={(key) => selectedMetals.includes(key as MetalKey)}
+            onToggle={(key) => onMetalToggle(key as MetalKey)}
+            counts={metalCounts}
+          />
+          <ChipGroup
+            title="Diamond & Gemstone"
+            options={GEMSTONE_OPTIONS}
+            isSelected={(key) => selectedGemstones.includes(key as GemstoneKey)}
+            onToggle={(key) => onGemstoneToggle(key as GemstoneKey)}
+            counts={gemstoneCounts}
+          />
+          {styleOptions && styleOptions.length > 0 && onStyleToggle && (
+            <ChipGroup
+              title="Style"
+              options={styleOptions}
+              isSelected={(key) => selectedStyle === key}
+              onToggle={onStyleToggle}
+            />
+          )}
+        </>
+      )}
+
+      {!chips && (
+      <>
       <div className="pt-2 space-y-3">
         <span className="font-label-lg text-label-lg text-primary block">Metal &amp; Purity</span>
         <div className="space-y-2">
@@ -117,6 +198,8 @@ export default function FilterSidebar({
           ))}
         </div>
       </div>
+      </>
+      )}
 
       <div className="pt-4 border-t border-outline-variant/40">
         <div className="bg-surface-container-low p-4 rounded-xl border border-secondary/40 text-center space-y-2">

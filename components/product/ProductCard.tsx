@@ -13,9 +13,11 @@ interface ProductCardProps {
   imageSrc: string;
   imageAlt: string;
   badge?: string;
-  material: string;
+  /** Only used for the image alt text — details are shown on the product page, not the card. */
+  material?: string | null;
   title: string;
-  certification: string;
+  /** Accepted for backwards compatibility; not shown on the card. */
+  certification?: string;
   isNewArrival?: boolean;
   isFeatured?: boolean;
   slug: string;
@@ -30,6 +32,19 @@ function getOptimizedImageUrl(url: string) {
   return url;
 }
 
+/** Strips a trailing "(SKU: 123)" and title-cases the rest, e.g.
+ *  "Chain necklace (SKU: 453)" -> "Chain Necklace". Display-only — the
+ *  product title stored in the database is left untouched. */
+export function formatProductName(title: string): string {
+  const withoutSku = title.replace(/\s*\(SKU:[^)]*\)\s*$/i, '').trim();
+  return withoutSku.replace(/\w\S*/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
+}
+
+/**
+ * The one product card used across the storefront (category pages, search, wishlist,
+ * homepage, For Her / For Him): photo + product name only. Material, price and
+ * certification live on the product page that opens on click.
+ */
 export default function ProductCard({
   id,
   imageSrc,
@@ -37,7 +52,6 @@ export default function ProductCard({
   badge,
   material,
   title,
-  certification,
   isNewArrival,
   isFeatured,
   slug
@@ -50,6 +64,7 @@ export default function ProductCard({
   const [isNavigating, setIsNavigating] = useState(false);
 
   const optimizedImage = getOptimizedImageUrl(imageSrc);
+  const displayName = formatProductName(title);
   const richImageAlt = material ? `${imageAlt}, ${material}` : imageAlt;
 
   const handleViewDetails = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -111,16 +126,8 @@ export default function ProductCard({
       </div>
       <div className="pt-2.5 pb-3 px-0.5 flex flex-col gap-1">
         <Link href={`/product/${slug}`} className="block">
-          <h3 className="text-[12px] sm:text-[13.5px] font-medium text-[#2D2024] leading-snug line-clamp-2 hover:text-[#8A6F3C] transition-colors">{title}</h3>
+          <h3 className="text-[12px] sm:text-[13.5px] font-medium text-[#2D2024] leading-snug line-clamp-2 hover:text-[#8A6F3C] transition-colors">{displayName}</h3>
         </Link>
-        <span className="text-[10px] sm:text-[11px] text-[#2D2024]/50 uppercase tracking-wider">{material}</span>
-        <div className="flex items-center gap-1.5 pt-0.5">
-          <span className="text-[12px] sm:text-[13px] font-semibold text-[#2D2024]">Price on Request</span>
-        </div>
-        <div className="flex items-center gap-1 mt-0.5">
-          <span className="material-symbols-outlined text-[11px] sm:text-[12px] text-[#8A6F3C]">verified</span>
-          <span className="text-[9px] sm:text-[10px] text-[#2D2024]/50">{certification}</span>
-        </div>
       </div>
     </article>
   );

@@ -16,7 +16,7 @@ import {
 export const maxDuration = 60;
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB (selfie and product photo)
-const GEMINI_TIMEOUT_MS = 40_000; // ceiling for a single attempt
+const GEMINI_TIMEOUT_MS = 30_000; // ceiling for a single attempt — a stuck call should fail over quickly
 const TOTAL_BUDGET_MS = 55_000; // everything must finish inside maxDuration
 const MIN_RETRY_MS = 12_000; // no point starting the backup model with less than this left
 const IMAGE_FETCH_TIMEOUT_MS = 8_000;

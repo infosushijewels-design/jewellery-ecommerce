@@ -2,12 +2,11 @@
 
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { formatCurrency } from '@/lib/formatCurrency';
+import ProductCard from '@/components/product/ProductCard';
 import type { PlannerProduct } from '@/lib/supabase/queries';
 import {
   ITEM_OPTIONS,
   STYLE_OPTIONS,
-  isPriceOnRequest,
   matchesPlannerSelection,
   type ItemKey,
   type StyleKey,
@@ -18,6 +17,20 @@ const ITEM_IMAGES: Record<ItemKey, string> = {
   mangalsutra: 'https://images.unsplash.com/photo-1599643477877-530eb83abc8e?auto=format&fit=crop&w=500&q=80',
   pendant: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=500&q=80',
   necklace: '/images/pure_necklaces.jpg',
+};
+
+// Which catalogue category each item card should pull a real product photo from.
+const ITEM_CATEGORY: Record<ItemKey, string> = {
+  rings: 'Rings',
+  mangalsutra: 'Mangalsutra',
+  pendant: 'Pendants',
+  necklace: 'Necklaces',
+};
+
+// Real product shown on each Style card. The catalogue has no ruby or emerald pieces yet,
+// so those two keep their stock photo until such products exist (then add the slug here).
+const STYLE_PRODUCT_SLUG: Partial<Record<StyleKey, string>> = {
+  gold: 'three-stone-ring-sku-360-bdc2',
 };
 
 const STYLE_IMAGES: Record<StyleKey, string> = {
@@ -44,6 +57,28 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
   const [page, setPage] = useState(1);
   const resultsRef = useRef<HTMLDivElement>(null);
 
+  // Item cards show a real product from our catalogue (newest in that category);
+  // the stock images above are only a fallback when a category has no products yet.
+  const itemImages = useMemo(() => {
+    const images = { ...ITEM_IMAGES };
+    (Object.keys(ITEM_CATEGORY) as ItemKey[]).forEach((key) => {
+      const product = catalog.find(
+        (p) => p.categoryName?.toLowerCase() === ITEM_CATEGORY[key].toLowerCase() && p.image_url
+      );
+      if (product) images[key] = product.image_url;
+    });
+    return images;
+  }, [catalog]);
+
+  const styleImages = useMemo(() => {
+    const images = { ...STYLE_IMAGES };
+    (Object.keys(STYLE_PRODUCT_SLUG) as StyleKey[]).forEach((key) => {
+      const product = catalog.find((p) => p.slug === STYLE_PRODUCT_SLUG[key] && p.image_url);
+      if (product) images[key] = product.image_url;
+    });
+    return images;
+  }, [catalog]);
+
   const styleOpt = STYLE_OPTIONS.find((s) => s.key === style) || null;
   const itemLabels = items.map((k) => ITEM_OPTIONS.find((o) => o.key === k)?.label).filter(Boolean) as string[];
   // Both steps must be completed -- style counts as complete once the customer either
@@ -55,18 +90,12 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
     return catalog.filter((p) => matchesPlannerSelection(p, items, style));
   }, [catalog, items, style, hasSearched]);
 
-  // Priced pieces first, then "Available on Request" -- same grouping the results
-  // section already showed, just sliced into one flat page of RESULTS_PAGE_SIZE.
-  const orderedResults = useMemo(
-    () => [...results.filter((p) => !isPriceOnRequest(p)), ...results.filter((p) => isPriceOnRequest(p))],
-    [results]
-  );
+  // Results are shown as one flat list, RESULTS_PAGE_SIZE per page.
+  const orderedResults = results;
   const totalPages = Math.max(1, Math.ceil(orderedResults.length / RESULTS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageStart = (currentPage - 1) * RESULTS_PAGE_SIZE;
   const pageItems = orderedResults.slice(pageStart, pageStart + RESULTS_PAGE_SIZE);
-  const priced = pageItems.filter((p) => !isPriceOnRequest(p));
-  const onRequest = pageItems.filter((p) => isPriceOnRequest(p));
 
   const resetSelection = () => {
     setHasSearched(false);
@@ -169,7 +198,7 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
                   className={`rounded-sm overflow-hidden border text-left transition-colors ${selected ? 'border-secondary' : 'border-outline-variant/50 hover:border-secondary/60'}`}
                 >
                   <span className="block aspect-square bg-surface-container-low overflow-hidden">
-                    <img src={ITEM_IMAGES[opt.key]} alt={opt.label} className="w-full h-full object-cover" />
+                    <img src={itemImages[opt.key]} alt={opt.label} className="w-full h-full object-cover" />
                   </span>
                   <span className="flex items-center justify-between gap-2 px-3 py-2.5 text-[13px] font-semibold text-primary">
                     {opt.label}
@@ -204,7 +233,7 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
                   className={`rounded-sm overflow-hidden border transition-colors ${selected ? 'border-secondary ring-1 ring-secondary' : 'border-outline-variant/50 hover:border-secondary/60'}`}
                 >
                   <span className="block aspect-[4/3] bg-surface-container-low overflow-hidden">
-                    <img src={STYLE_IMAGES[opt.key]} alt={opt.label} className="w-full h-full object-cover" />
+                    <img src={styleImages[opt.key]} alt={opt.label} className="w-full h-full object-cover" />
                   </span>
                   <span className={`block text-center py-3 font-headline-sm text-[16px] font-serif ${selected ? 'text-secondary' : 'text-primary'}`}>{opt.label}</span>
                 </button>
@@ -249,9 +278,6 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
                 <h2 className="font-headline-lg text-[22px] sm:text-[28px] font-serif text-primary mt-1.5">
                   Curated for Your Special Day
                 </h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-2.5">
-                  Prices shown are per piece.
-                </p>
                 {orderedResults.length > 0 && (
                   <p className="font-label-sm text-label-sm text-on-surface-variant mt-3">
                     Showing {pageStart + 1}–{Math.min(pageStart + RESULTS_PAGE_SIZE, orderedResults.length)} of {orderedResults.length}{' '}
@@ -270,26 +296,19 @@ export default function WeddingPlanner({ catalog }: { catalog: PlannerProduct[] 
                 </div>
               ) : (
                 <>
-                  {priced.length > 0 && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                      {priced.map((p) => (
-                        <ResultCard key={p.id} product={p} />
-                      ))}
-                    </div>
-                  )}
-
-                  {onRequest.length > 0 && (
-                    <div className="mt-10">
-                      <p className="text-center font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider mb-5">
-                        Available on Request
-                      </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                        {onRequest.map((p) => (
-                          <ResultCard key={p.id} product={p} consultHref={consultHref(p.title)} />
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+                    {pageItems.map((p) => (
+                      <ProductCard
+                        key={p.id}
+                        id={p.id}
+                        imageSrc={p.image_url}
+                        imageAlt={p.title}
+                        material={p.material}
+                        title={p.title}
+                        slug={p.slug}
+                      />
+                    ))}
+                  </div>
 
                   <Pagination page={currentPage} totalPages={totalPages} onChange={goToPage} />
                 </>
@@ -388,35 +407,3 @@ function Pagination({ page, totalPages, onChange }: { page: number; totalPages: 
   );
 }
 
-function ResultCard({ product, consultHref }: { product: PlannerProduct; consultHref?: string }) {
-  const por = !!consultHref;
-  return (
-    <article className="bg-surface flex flex-col overflow-hidden rounded-xl border border-outline-variant/40">
-      <Link href={`/product/${product.slug}`} className="block aspect-square bg-surface-container-low overflow-hidden">
-        <img src={product.image_url} alt={product.title} className="w-full h-full object-cover" />
-      </Link>
-      <div className="p-4 flex flex-col gap-1">
-        <Link href={`/product/${product.slug}`} className="block">
-          <h3 className="font-headline-sm text-[14px] text-primary leading-snug line-clamp-2 hover:text-secondary transition-colors">{product.title}</h3>
-        </Link>
-        {product.material && (
-          <span className="text-[10.5px] text-on-surface-variant uppercase tracking-wider">{product.material}</span>
-        )}
-        {por ? (
-          <span className="text-[13px] font-semibold text-secondary mt-1">Price on Request</span>
-        ) : (
-          <span className="text-[14px] font-semibold text-primary mt-1">{formatCurrency(product.price)}</span>
-        )}
-        {por ? (
-          <Link href={consultHref} className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-secondary hover:text-primary underline underline-offset-2 w-fit">
-            Enquire About This Piece
-          </Link>
-        ) : (
-          <Link href={`/product/${product.slug}`} className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-secondary hover:text-primary underline underline-offset-2 w-fit">
-            View Piece
-          </Link>
-        )}
-      </div>
-    </article>
-  );
-}

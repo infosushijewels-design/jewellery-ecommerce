@@ -2,10 +2,10 @@
  * Safety checks for the virtual try-on endpoint (app/api/try-on/route.ts). Pure functions, no I/O.
  */
 
-/** Image-generation model used to composite the jewellery onto the user's photo. Override with GEMINI_MODEL. */
-export const DEFAULT_GEMINI_MODEL = 'gemini-nano-banana-3';
-/** Backup model if the primary is overloaded, rate limited or retired. Override with GEMINI_FALLBACK_MODEL. */
-export const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-nano-banana-2.1';
+/** Fast "flash" image model used to composite the jewellery onto the user's photo. Override with GEMINI_MODEL. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-image';
+/** No backup model by default — only gemini-3.1-flash-image is used. Set GEMINI_FALLBACK_MODEL to add one. */
+export const DEFAULT_GEMINI_FALLBACK_MODEL = '';
 
 /** Hosts product photos may be fetched from, besides this project's own Supabase storage and this site. */
 const BUILT_IN_IMAGE_HOSTS = ['images.unsplash.com', 'lh3.googleusercontent.com'];

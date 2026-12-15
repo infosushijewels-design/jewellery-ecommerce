@@ -72,20 +72,22 @@ export const STYLE_FILTERS: Record<string, { label: string; keywords: string[] }
   hoops: { label: 'Hoops', keywords: ['hoop', 'bali', 'huggie'] },
   drops: { label: 'Drops & Dangles', keywords: ['drop', 'dangle', 'dangler'] },
   chandeliers: { label: 'Chandeliers', keywords: ['chandelier', 'jhumka', 'jhumki'] },
-  lightweight: { label: 'Lightweight', keywords: ['lightweight', 'light weight', 'delicate', 'dainty'] },
+  lightweight: { label: 'Lightweight', keywords: ['lightweight', 'light weight', 'delicate', 'dainty', 'minimal'] },
   pendants: { label: 'Pendants', keywords: ['pendant'] },
-  statement: { label: 'Statement Pieces', keywords: ['statement', 'choker', 'haar', 'bridal'] },
+  statement: { label: 'Statement Pieces', keywords: ['statement', 'choker', 'haar', 'bridal', 'heavy'] },
   mangalsutra: { label: 'Mangalsutras', keywords: ['mangalsutra'] },
+  chain: { label: 'Chain', keywords: ['chain'] },
   tennis: { label: 'Tennis', keywords: ['tennis'] },
   charm: { label: 'Charm', keywords: ['charm'] },
   traditional: { label: 'Traditional', keywords: ['traditional', 'kada', 'antique', 'temple', 'kundan', 'polki'] },
-  diamond: { label: 'Diamond', keywords: ['diamond', 'solitaire'] },
+  // 'dimaond' = the misspelling used in the product data ("Gold & Dimaond")
+  diamond: { label: 'Diamond', keywords: ['diamond', 'dimaond', 'solitaire'] },
   gold: { label: 'Plain Gold', keywords: ['gold'] },
 };
 
-export function matchesStyle(p: SearchableProduct, styleKey: string) {
+export function matchesStyle(p: SearchableProduct, styleKey: string, extra: string[] = []) {
   const style = STYLE_FILTERS[styleKey];
   if (!style) return true; // unknown style → don't hide everything
-  const text = haystack(p);
+  const text = haystack(p, extra);
   return style.keywords.some((k) => wordPrefix(singularize(k)).test(text));
 }
