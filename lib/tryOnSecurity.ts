@@ -2,13 +2,10 @@
  * Safety checks for the virtual try-on endpoint (app/api/try-on/route.ts). Pure functions, no I/O.
  */
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
-/**
- * Backup model. Google has retired gemini-1.5-flash and closed gemini-2.5-flash to new accounts (both answer 404 for
- * this project), so the backup is the lighter "latest" alias — a different model with its own capacity that Google
- * keeps pointing at a live version. Override with GEMINI_FALLBACK_MODEL.
- */
-export const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-flash-lite-latest';
+/** Image-generation model used to composite the jewellery onto the user's photo. Override with GEMINI_MODEL. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-nano-banana-3';
+/** Backup model if the primary is overloaded, rate limited or retired. Override with GEMINI_FALLBACK_MODEL. */
+export const DEFAULT_GEMINI_FALLBACK_MODEL = 'gemini-nano-banana-2.1';
 
 /** Hosts product photos may be fetched from, besides this project's own Supabase storage and this site. */
 const BUILT_IN_IMAGE_HOSTS = ['images.unsplash.com', 'lh3.googleusercontent.com'];

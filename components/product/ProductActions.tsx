@@ -18,6 +18,7 @@ interface ProductActionsProps {
     sku?: string | null;
     imageUrl: string;
     availableSizes?: string[];
+    category?: string | null;
   };
 }
 
@@ -186,6 +187,7 @@ export default function ProductActions({ product }: ProductActionsProps) {
         onClose={() => setIsTryItOnOpen(false)}
         productTitle={product.title}
         productImageUrl={product.imageUrl}
+        category={product.category}
       />
     </div>
   );

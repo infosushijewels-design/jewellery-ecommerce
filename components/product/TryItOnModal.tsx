@@ -2,35 +2,22 @@
 
 import React, { useRef, useState } from 'react';
 import { useToast } from '@/lib/context/ToastContext';
-import TryOnCanvas from './TryOnCanvas';
-
-export interface TryOnAnalysis {
-  faceDetected: boolean;
-  handDetected: boolean;
-  tiltDegrees: number;
-  neck: { x: number; y: number } | null;
-  leftEarlobe: { x: number; y: number } | null;
-  rightEarlobe: { x: number; y: number } | null;
-  finger: { x: number; y: number } | null;
-  notes?: string;
-}
 
 interface TryItOnModalProps {
   isOpen: boolean;
   onClose: () => void;
   productTitle: string;
   productImageUrl: string;
+  category?: string | null;
 }
 
-export default function TryItOnModal({ isOpen, onClose, productTitle, productImageUrl }: TryItOnModalProps) {
+export default function TryItOnModal({ isOpen, onClose, productTitle, productImageUrl, category }: TryItOnModalProps) {
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [analysis, setAnalysis] = useState<TryOnAnalysis | null>(null);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [resultImage, setResultImage] = useState<string | null>(null);
+  const [resultError, setResultError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const { showToast } = useToast();
 
   if (!isOpen) return null;
@@ -45,8 +32,8 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     }
 
     setSelfieFile(file);
-    setAnalysis(null);
-    setAnalysisError(null);
+    setResultImage(null);
+    setResultError(null);
     const reader = new FileReader();
     reader.onload = () => setSelfiePreview(reader.result as string);
     reader.readAsDataURL(file);
@@ -55,10 +42,8 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const handleReset = () => {
     setSelfieFile(null);
     setSelfiePreview(null);
-    setAnalysis(null);
-    setAnalysisError(null);
-    setDownloadError(null);
-    canvasElRef.current = null;
+    setResultImage(null);
+    setResultError(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -71,26 +56,27 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const handleContinue = async () => {
     if (!selfieFile) return;
     setIsProcessing(true);
-    setAnalysis(null);
-    setAnalysisError(null);
+    setResultImage(null);
+    setResultError(null);
 
     try {
       const formData = new FormData();
       formData.append('selfie', selfieFile);
       formData.append('productImageUrl', productImageUrl);
+      if (category) formData.append('category', category);
 
       const res = await fetch('/api/try-on', { method: 'POST', body: formData });
       const data = await res.json();
 
-      if (!res.ok) {
-        throw new Error(data?.error || 'Could not analyze your photo. Please try again.');
+      if (!res.ok || !data?.image) {
+        throw new Error(data?.error || 'Could not generate your try-on. Please try again.');
       }
 
-      setAnalysis(data as TryOnAnalysis);
-      showToast('Photo analyzed successfully! Rendering your try-on preview...', 'success');
+      setResultImage(data.image as string);
+      showToast('Your try-on is ready!', 'success');
     } catch (err) {
-      const message = (err instanceof Error && err.message) || 'Could not analyze your photo. Please try again.';
-      setAnalysisError(message);
+      const message = (err instanceof Error && err.message) || 'Could not generate your try-on. Please try again.';
+      setResultError(message);
       showToast(message, 'error');
     } finally {
       setIsProcessing(false);
@@ -98,23 +84,14 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   };
 
   const handleDownload = () => {
-    const canvas = canvasElRef.current;
-    if (!canvas) return;
-
-    try {
-      const dataUrl = canvas.toDataURL('image/png');
-      const filename = `${productTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') || 'try-on'}-preview.png`;
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setDownloadError(null);
-    } catch {
-      // toDataURL throws a SecurityError if the jewellery image's host didn't allow CORS
-      setDownloadError('This photo couldn’t be saved because the jewellery image is hosted somewhere that blocks downloads. Try a screenshot instead.');
-    }
+    if (!resultImage) return;
+    const filename = `${productTitle.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') || 'try-on'}-preview.png`;
+    const link = document.createElement('a');
+    link.href = resultImage;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
@@ -139,17 +116,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
 
         <div className="p-5 sm:p-6 space-y-5">
           {/* Upload / Preview Area */}
-          {(analysis?.faceDetected || analysis?.handDetected) && selfiePreview ? (
-            <div className="relative">
-              <TryOnCanvas
-                selfieSrc={selfiePreview}
-                jewelryImageUrl={productImageUrl}
-                analysis={analysis}
-                productTitle={productTitle}
-                onReady={(canvas) => {
-                  canvasElRef.current = canvas;
-                }}
-              />
+          {resultImage ? (
+            <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-surface-container-low">
+              <img src={resultImage} alt={`${productTitle} try-on preview`} className="w-full h-full object-cover" />
               <button
                 onClick={handleReset}
                 className="absolute top-2 right-2 bg-surface/90 backdrop-blur-sm text-primary rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-surface transition-colors"
@@ -208,14 +177,14 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             <p className="font-body-sm text-body-sm">Your photo is used only for this preview and isn&apos;t stored.</p>
           </div>
 
-          {analysisError && (
+          {resultError && (
             <div className="flex items-start gap-2 bg-error-container/40 border border-error/30 rounded-xl p-3">
               <span className="material-symbols-outlined text-error text-[18px] flex-shrink-0">error</span>
-              <p className="font-body-sm text-body-sm text-primary">{analysisError}</p>
+              <p className="font-body-sm text-body-sm text-primary">{resultError}</p>
             </div>
           )}
 
-          {(analysis?.faceDetected || analysis?.handDetected) && (
+          {resultImage && (
             <div className="flex items-start gap-2 bg-secondary-container/20 border border-secondary/30 rounded-xl p-3">
               <span className="material-symbols-outlined text-secondary text-[18px] flex-shrink-0">check_circle</span>
               <p className="font-body-sm text-body-sm text-primary">
@@ -224,14 +193,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             </div>
           )}
 
-          {downloadError && (
-            <div className="flex items-start gap-2 bg-error-container/40 border border-error/30 rounded-xl p-3">
-              <span className="material-symbols-outlined text-error text-[18px] flex-shrink-0">error</span>
-              <p className="font-body-sm text-body-sm text-primary">{downloadError}</p>
-            </div>
-          )}
-
-          {(analysis?.faceDetected || analysis?.handDetected) ? (
+          {resultImage ? (
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 type="button"
@@ -260,7 +222,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
               {isProcessing ? (
                 <>
                   <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
-                  Analyzing...
+                  Generating...
                 </>
               ) : (
                 <>

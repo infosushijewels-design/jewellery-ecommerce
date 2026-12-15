@@ -35,7 +35,6 @@ const navLinks: NavItem[] = [
         links: [
           { label: 'Engagement Rings', href: '/category/rings?style=engagement' },
           { label: 'Daily Wear Rings', href: '/category/rings?style=solitaire' },
-          { label: 'Cocktail Rings', href: '/category/rings?style=cocktail' },
           { label: 'Bands', href: '/category/rings?style=bands' },
         ],
       },
@@ -104,7 +103,6 @@ const navLinks: NavItem[] = [
         links: [
           { label: 'Tennis Bracelets', href: '/category/bracelets?style=tennis' },
           { label: 'Charm Bracelets', href: '/category/bracelets?style=charm' },
-          { label: 'Bangles', href: '/category/bangles' },
         ],
       },
       {

@@ -4,6 +4,7 @@ import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import ProductActions from '@/components/product/ProductActions';
 import ProductGallery from '@/components/product/ProductGallery';
 import { getProductBySlug } from '@/lib/supabase/queries';
+import { createClient } from '@/lib/supabase/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -18,6 +19,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   if (!product) {
     notFound();
+  }
+
+  let categoryName: string | null = null;
+  if (product.category_id) {
+    const supabase = await createClient();
+    const { data: categoryRow } = await supabase
+      .from('categories')
+      .select('name')
+      .eq('id', product.category_id)
+      .maybeSingle();
+    categoryName = categoryRow?.name ?? null;
   }
 
   const galleryImages = Array.from(new Set([product.image_url, ...(product.gallery_images || [])]));
@@ -95,6 +107,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               sku: product.sku,
               imageUrl: product.image_url,
               availableSizes: product.available_sizes,
+              category: categoryName,
             }} />
           </div>
         </div>
