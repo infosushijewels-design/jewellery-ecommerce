@@ -4,7 +4,6 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import Image from 'next/image';
-import Link from 'next/link';
 import FlagshipAtelier from '@/components/home/FlagshipAtelier';
 
 const certifications = [
@@ -66,13 +65,6 @@ export default function AboutPage() {
                 <span className="text-[#E4C286] font-serif italic text-xs sm:text-sm">
                   Flagship Boutique: Kota, Rajasthan
                 </span>
-                <Link
-                  href="/collections"
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E4C286] text-[#160B0E] font-medium text-xs tracking-wider uppercase hover:bg-surface transition-all duration-300 shadow-sm hover:scale-105"
-                >
-                  <span>Explore Atelier</span>
-                  <span className="material-symbols-outlined text-xs font-bold">arrow_forward</span>
-                </Link>
               </div>
             </div>
           </div>

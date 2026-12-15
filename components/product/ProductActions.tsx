@@ -22,7 +22,14 @@ interface ProductActionsProps {
   };
 }
 
-const DEFAULT_SIZES = ["8", "10", "12", "14", "16", "18", "20", "22"];
+const METAL_COLORS: Record<string, string> = {
+  "18K Yellow Gold": "#E4B94F",
+  "18K Rose Gold": "#E0A38F",
+  "18K White Gold": "#D5D8DC",
+  "Platinum": "#A9AEB5",
+};
+
+const DEFAULT_SIZES =["8", "10", "12", "14", "16", "18", "20", "22"];
 
 export default function ProductActions({ product }: ProductActionsProps) {
   const sizes = product.availableSizes && product.availableSizes.length > 0 ? product.availableSizes : DEFAULT_SIZES;
@@ -73,24 +80,33 @@ export default function ProductActions({ product }: ProductActionsProps) {
 
       {/* Metal Selection */}
       <div className="space-y-3">
-        <div className="flex justify-between items-center">
-          <span className="font-label-lg text-label-lg text-primary">Metal Choice</span>
-          <span className="font-body-sm text-body-sm text-secondary">{selectedMetal}</span>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {metals.map(metal => (
-            <button
-              key={metal}
-              onClick={() => setSelectedMetal(metal)}
-            className={`px-4 py-2 rounded-lg border font-label-md text-label-md transition-colors ${
-                selectedMetal === metal
-                  ? 'border-secondary bg-surface-container font-bold text-primary'
-                  : 'border-outline-variant hover:border-primary text-on-surface-variant'
-              }`}
-            >
-              {metal}
-            </button>
-          ))}
+        <span className="font-label-lg text-label-lg text-primary block">Metal Choice</span>
+        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Metal choice">
+          {metals.map(metal => {
+            const selected = selectedMetal === metal;
+            return (
+              <button
+                key={metal}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setSelectedMetal(metal)}
+                className={`relative overflow-hidden pl-5 pr-5 py-3 rounded-xl border-[1.5px] font-label-md text-label-md transition-all ${
+                  selected
+                    ? 'border-primary bg-surface-container-low text-primary font-semibold shadow-sm'
+                    : 'border-outline-variant/70 bg-surface text-on-surface-variant hover:border-primary/60'
+                }`}
+              >
+                {/* metal colour accent */}
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-r-full"
+                  style={{ background: METAL_COLORS[metal] ?? '#D4AF6A' }}
+                />
+                {metal}
+              </button>
+            );
+          })}
         </div>
       </div>
 
