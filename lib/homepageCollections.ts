@@ -11,11 +11,11 @@ export interface CollectionCard {
 
 /** Shown until migration 040 is applied (same 5 cards it seeds, in the same order). */
 export const FALLBACK_COLLECTION_CARDS: CollectionCard[] = [
-  { id: 'necklaces', title: 'Necklaces', subtitle: 'Layered & Chokers', image_url: '/images/pure_necklaces.jpg', href: '/category/necklaces', is_active: true, sort_order: 1 },
-  { id: 'earrings', title: 'Earrings', subtitle: 'Solitaires & Drops', image_url: '/images/pure_earrings.jpg', href: '/category/earrings', is_active: true, sort_order: 2 },
-  { id: 'officewear', title: 'Office Wear', subtitle: 'Minimal & Daily', image_url: '/images/pure_officewear.jpg', href: '/search?q=minimal', is_active: true, sort_order: 3 },
-  { id: 'bridal', title: 'Bridal Sets', subtitle: 'Royal Polki & Gold', image_url: '/images/pure_bridal.jpg', href: '/collections/bridal-collection', is_active: true, sort_order: 4 },
-  { id: 'rings', title: 'Rings', subtitle: 'Bands & Cocktails', image_url: '/images/pure_rings.jpg', href: '/category/rings', is_active: true, sort_order: 5 },
+  { id: 'necklaces', title: 'Necklaces', subtitle: 'Layered & Chokers', image_url: '/images/Luxe%20Floral%20Necklace%20Beauty%20Portrait.png', href: '/category/necklaces', is_active: true, sort_order: 1 },
+  { id: 'earrings', title: 'Earrings', subtitle: 'Solitaires & Drops', image_url: '/images/Glamorous%20Gold%20Teardrop%20Earrings%20Portrait.png', href: '/category/earrings', is_active: true, sort_order: 2 },
+  { id: 'officewear', title: 'Office Wear', subtitle: 'Minimal & Daily', image_url: '/images/Elegant%20Portrait%20with%20Gold%20Jewelry.png', href: '/search?q=minimal', is_active: true, sort_order: 3 },
+  { id: 'bridal', title: 'Mangalsutra', subtitle: 'Modern & Diamond', image_url: '/images/b23dbb55-e18e-43e0-86d6-06dd3ae8d423.png', href: '/category/mangalsutra-dc84', is_active: true, sort_order: 4 },
+  { id: 'rings', title: 'Rings', subtitle: 'Bands & Cocktails', image_url: '/images/Elegant%20Ring%20Beauty%20Portrait.png', href: '/category/rings', is_active: true, sort_order: 5 },
 ];
 
 export function sortCollectionCards(cards: CollectionCard[]): CollectionCard[] {
