@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, MouseEvent } from 'react';
+import { useRef, useState, MouseEvent } from 'react';
 import Image from 'next/image';
+import ImageLightbox from './ImageLightbox';
 
 interface ProductGalleryProps {
   images: string[];
@@ -22,19 +23,9 @@ export default function ProductGallery({ images, alt, badge }: ProductGalleryPro
   const [lensPos, setLensPos] = useState({ x: 0, y: 0 });
   const [bgPos, setBgPos] = useState({ x: 50, y: 50 });
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-  const [isLightboxZoomed, setIsLightboxZoomed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const activeImage = images[activeIndex] ?? images[0];
-
-  useEffect(() => {
-    if (!isLightboxOpen) return;
-    const original = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = original;
-    };
-  }, [isLightboxOpen]);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     const container = containerRef.current;
@@ -57,11 +48,8 @@ export default function ProductGallery({ images, alt, badge }: ProductGalleryPro
   const handleMouseLeave = () => setIsZooming(false);
 
   const handleImageClick = () => {
-    // Touch / coarse-pointer devices get a pinch-zoomable lightbox instead of the hover lens
-    if (!isFinePointer()) {
-      setIsLightboxOpen(true);
-      setIsLightboxZoomed(false);
-    }
+    setIsZooming(false);
+    setIsLightboxOpen(true);
   };
 
   return (
@@ -95,6 +83,10 @@ export default function ProductGallery({ images, alt, badge }: ProductGalleryPro
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onClick={handleImageClick}
+          role="button"
+          tabIndex={0}
+          aria-label="Open image viewer"
+          onKeyDown={(e) => { if (e.key === 'Enter') handleImageClick(); }}
           className="relative aspect-[3/4] sm:aspect-square w-full bg-surface-container-low rounded-2xl border border-outline-variant/40 overflow-hidden cursor-zoom-in"
         >
           <Image
@@ -123,8 +115,8 @@ export default function ProductGallery({ images, alt, badge }: ProductGalleryPro
             />
           )}
 
-          {/* Mobile affordance hinting the image is tappable to zoom */}
-          <div className="lg:hidden absolute bottom-3 right-3 bg-primary/70 text-surface rounded-full p-2 pointer-events-none">
+          {/* Hint that the image opens in the zoomable viewer */}
+          <div className="absolute bottom-3 right-3 bg-primary/70 text-surface rounded-full p-2 pointer-events-none">
             <span className="material-symbols-outlined text-[16px]">zoom_in</span>
           </div>
         </div>
@@ -143,36 +135,14 @@ export default function ProductGallery({ images, alt, badge }: ProductGalleryPro
         )}
       </div>
 
-      {/* Mobile lightbox: pinch-to-zoom (native) with a double-tap toggle fallback */}
       {isLightboxOpen && (
-        <div
-          className="fixed inset-0 z-[300] bg-black/95 flex items-center justify-center lg:hidden"
-          onClick={() => setIsLightboxOpen(false)}
-        >
-          <button
-            type="button"
-            onClick={() => setIsLightboxOpen(false)}
-            aria-label="Close zoom view"
-            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
-
-          <div
-            className="w-full h-full overflow-auto flex items-center justify-center"
-            style={{ touchAction: 'pinch-zoom' }}
-            onClick={(e) => e.stopPropagation()}
-            onDoubleClick={() => setIsLightboxZoomed((z) => !z)}
-          >
-            <img
-              src={activeImage}
-              alt={alt}
-              draggable={false}
-              className="max-w-none transition-[width] duration-300 ease-out"
-              style={{ width: isLightboxZoomed ? '220%' : '100%', touchAction: 'pinch-zoom' }}
-            />
-          </div>
-        </div>
+        <ImageLightbox
+          images={images}
+          index={activeIndex}
+          alt={alt}
+          onIndexChange={setActiveIndex}
+          onClose={() => setIsLightboxOpen(false)}
+        />
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import SectionHeading from './SectionHeading';
 import Link from 'next/link';
 
 export default function ShopByGender() {
@@ -8,17 +9,15 @@ export default function ShopByGender() {
     <section className="py-12 sm:py-20 bg-surface scroll-mt-[120px] lg:scroll-mt-[150px]" id="shop-by-gender">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
         
-        {/* Section Header */}
-        <div className="text-center max-w-xl mx-auto mb-8 sm:mb-14">
-          <span className="font-label-sm text-secondary uppercase tracking-[0.25em] text-[11px] sm:text-xs font-semibold block mb-2">
-            Curated For Two
-          </span>
-          <h2 className="font-headline-lg text-primary text-2xl sm:text-4xl tracking-tight">
-            Designed for <span className="italic font-normal text-secondary">Him</span>, Adored by{' '}
-            <span className="italic font-normal text-secondary">Her</span>
-          </h2>
-          <div className="w-12 h-px bg-secondary/50 mx-auto mt-3 sm:mt-4" />
-        </div>
+        <SectionHeading
+          title={
+            <>
+              Designed for <span className="italic font-normal text-secondary">Him</span>, Adored by{' '}
+              <span className="italic font-normal text-secondary">Her</span>
+            </>
+          }
+          className="mb-8 sm:mb-14"
+        />
 
         {/* Dual Split-Card Grid with Interactive Hover Expansion */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 items-stretch">
@@ -73,8 +72,6 @@ export default function ShopByGender() {
               </div>
             </div>
 
-            {/* Subtle inner gold border accent */}
-            <div className="absolute inset-3 rounded-xl sm:rounded-2xl border border-secondary/20 pointer-events-none group-hover:border-secondary/40 transition-colors" />
           </Link>
 
           {/* Card 2: FOR HER (Warm Champagne surface-container-low tones + Gold) */}
@@ -127,8 +124,6 @@ export default function ShopByGender() {
               </div>
             </div>
 
-            {/* Subtle inner gold border accent */}
-            <div className="absolute inset-3 rounded-xl sm:rounded-2xl border border-secondary/25 pointer-events-none group-hover:border-secondary/50 transition-colors" />
           </Link>
 
         </div>

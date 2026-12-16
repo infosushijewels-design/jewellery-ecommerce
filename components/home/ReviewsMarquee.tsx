@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import SectionHeading from './SectionHeading';
 
 export interface CompactReview {
   id: string;
@@ -49,13 +50,15 @@ export default function ReviewsMarquee({ reviews = [] }: ReviewsMarqueeProps) {
 
   return (
     <section className="py-6 sm:py-8 bg-surface-container-low border-y border-outline-variant/30 overflow-hidden" id="testimonials">
-      <div className="max-w-[1440px] mx-auto px-4 mb-3 sm:mb-4 text-center">
-        <span className="font-label-sm text-[10.5px] sm:text-[11px] text-secondary tracking-[0.25em] uppercase font-semibold">
-          ✦ Client Experiences &amp; Ratings ✦
-        </span>
-        <h2 className="font-headline-sm text-[17px] sm:text-[20px] text-primary mt-0.5 font-medium">
-          Rated <span className="text-secondary font-semibold">★★★★★ 4.9 / 5.0</span> by Fine Jewellery Connoisseurs
-        </h2>
+      <div className="px-4">
+        <SectionHeading
+          title={
+            <>
+              Rated <span className="text-secondary whitespace-nowrap">★★★★★ 4.9 / 5.0</span> by Fine Jewellery Connoisseurs
+            </>
+          }
+          className="mb-4 sm:mb-6"
+        />
       </div>
 
       {/* Marquee Wrapper with soft edge fades */}

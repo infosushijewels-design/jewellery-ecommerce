@@ -10,12 +10,13 @@ import { useStoreSettings } from '@/lib/hooks/useStoreSettings';
 import { buildWhatsAppLink } from '@/lib/whatsapp';
 import SizeGuideModal from '@/components/product/SizeGuideModal';
 import TryItOnModal from '@/components/product/TryItOnModal';
+import { formatProductName } from '@/components/product/ProductCard';
 
 interface ProductActionsProps {
   product: {
     id: string;
     title: string;
-    sku?: string | null;
+    slug: string;
     imageUrl: string;
     availableSizes?: string[];
     category?: string | null;
@@ -57,31 +58,103 @@ export default function ProductActions({ product }: ProductActionsProps) {
     }
   };
 
+  const isRings = /^rings?$/i.test((product.category ?? '').trim());
+  const showSizes = isRings || Boolean(product.availableSizes && product.availableSizes.length > 0);
+
   const enquiryMessage = [
     `Hi! I'd like to enquire about "${product.title}"`,
-    product.sku ? `(SKU: ${product.sku})` : null,
-    `— Metal: ${selectedMetal}, Size: ${selectedSize}.`,
+    `— Metal: ${selectedMetal}${showSizes ? `, Size: ${selectedSize}` : ""}.`,
+    // Names repeat across pieces, so the page link tells the team which one is meant
+    `${process.env.NEXT_PUBLIC_SITE_URL || 'https://www.sushijewels.in'}/product/${product.slug}`,
   ]
     .filter(Boolean)
     .join(' ');
   const whatsappHref = buildWhatsAppLink(contact.whatsapp, enquiryMessage);
 
+  const handleShare = async () => {
+    const url = typeof window !== 'undefined' ? window.location.href : '';
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: product.title, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showToast('Link copied to clipboard.', 'success');
+      }
+    } catch {
+      /* user dismissed the share sheet */
+    }
+  };
+
   return (
-    <div className="space-y-8 mt-8">
+    <div className="space-y-6">
+      {/* Title + share / wishlist */}
+      <div className="flex items-start justify-between gap-4">
+        <h1 className="text-[26px] sm:text-headline-lg md:text-display-md text-primary font-normal leading-tight">
+          {formatProductName(product.title)}
+        </h1>
+        <div className="flex items-center gap-1 flex-shrink-0 pt-1.5">
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share this product"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors"
+          >
+            <span className="material-symbols-outlined text-[22px]">ios_share</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleWishlist(product.id)}
+            aria-label="Save to Wishlist"
+            disabled={isLikePending}
+            aria-busy={isLikePending || undefined}
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${isSaved ? 'text-[#C98A7D]' : 'text-on-surface-variant hover:text-[#C98A7D] hover:bg-surface-container-low'}`}
+          >
+            {isLikePending ? <Spinner size={20} /> : <span className={`material-symbols-outlined text-[22px] ${isSaved ? 'font-variation-fill-1' : ''}`}>favorite</span>}
+          </button>
+        </div>
+      </div>
+
+      {/* Primary CTAs */}
+      <div className="grid grid-cols-2 gap-3">
+        <Link
+          href="/book-appointment"
+          className="border border-primary text-primary bg-surface px-3 py-3.5 rounded font-label-md text-label-md uppercase tracking-wider hover:bg-surface-container-low transition-colors flex items-center justify-center text-center"
+        >
+          Book Appointment
+        </Link>
+        {whatsappHref ? (
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-primary text-surface px-3 py-3.5 rounded font-label-md text-label-md uppercase tracking-wider hover:bg-tertiary transition-colors flex items-center justify-center text-center"
+          >
+            Request Price
+          </a>
+        ) : (
+          <Link
+            href="/contact"
+            className="bg-primary text-surface px-3 py-3.5 rounded font-label-md text-label-md uppercase tracking-wider hover:bg-tertiary transition-colors flex items-center justify-center text-center"
+          >
+            Request Price
+          </Link>
+        )}
+      </div>
+
       {/* Virtual Try-On */}
       <button
         type="button"
         onClick={() => setIsTryItOnOpen(true)}
-        className="w-full border border-secondary text-secondary hover:bg-secondary-container/20 py-3.5 rounded-full font-label-lg text-label-lg uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
+        className="w-full border border-secondary/60 text-primary hover:bg-secondary-container/20 py-3 rounded-full font-label-md text-label-md uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
       >
-        <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
+        <span className="material-symbols-outlined text-[18px] text-secondary">auto_awesome</span>
         Try It On (AI)
       </button>
 
       {/* Metal Selection */}
-      <div className="space-y-3">
-        <span className="font-label-lg text-label-lg text-primary block">Metal Choice</span>
-        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Metal choice">
+      <div className="space-y-2.5">
+        <span className="font-label-md text-label-md text-primary block">Metal Choice</span>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Metal choice">
           {metals.map(metal => {
             const selected = selectedMetal === metal;
             return (
@@ -91,18 +164,15 @@ export default function ProductActions({ product }: ProductActionsProps) {
                 role="radio"
                 aria-checked={selected}
                 onClick={() => setSelectedMetal(metal)}
-                className={`relative overflow-hidden pl-5 pr-5 py-3 rounded-xl border-[1.5px] font-label-md text-label-md transition-all ${
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[13px] font-label-md transition-colors ${
                   selected
-                    ? 'border-primary bg-surface-container-low text-primary font-semibold shadow-sm'
-                    : 'border-outline-variant/70 bg-surface text-on-surface-variant hover:border-primary/60'
+                    ? 'border-primary text-primary bg-surface-container-low'
+                    : 'border-outline-variant/70 text-on-surface-variant hover:border-primary/60'
                 }`}
               >
-                {/* metal colour accent */}
-                <span
-                  aria-hidden="true"
-                  className="absolute left-0 top-1/2 -translate-y-1/2 h-7 w-1.5 rounded-r-full"
-                  style={{ background: METAL_COLORS[metal] ?? '#D4AF6A' }}
-                />
+                {selected && (
+                  <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ background: METAL_COLORS[metal] ?? '#B89B72' }} />
+                )}
                 {metal}
               </button>
             );
@@ -110,91 +180,47 @@ export default function ProductActions({ product }: ProductActionsProps) {
         </div>
       </div>
 
-      {/* Size Selection */}
-      <div className="space-y-3">
-        <div className="flex justify-between items-center">
-          <span className="font-label-lg text-label-lg text-primary">Ring Size (Indian)</span>
-          <button
-            type="button"
-            onClick={() => setIsSizeGuideOpen(true)}
-            className="text-secondary font-label-sm text-label-sm hover:underline flex items-center gap-0.5"
-          >
-            <span className="material-symbols-outlined text-[14px]">straighten</span>
-            Find Your Ring Size
-          </button>
-        </div>
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-          {sizes.map(size => (
+      {/* Size Selection (rings, or when the product defines sizes) */}
+      {showSizes && (
+        <div className="space-y-2.5">
+          <div className="flex justify-between items-center">
+            <span className="font-label-md text-label-md text-primary">Ring Size (Indian)</span>
             <button
-              key={size}
-              onClick={() => setSelectedSize(size)}
-              className={`py-2 border rounded font-label-md text-label-md transition-colors ${selectedSize === size ? 'border-secondary bg-surface-container font-bold text-primary' : 'border-outline-variant hover:border-primary text-on-surface-variant'}`}
+              type="button"
+              onClick={() => setIsSizeGuideOpen(true)}
+              className="text-secondary font-label-sm text-label-sm hover:underline flex items-center gap-0.5"
             >
-              {size}
+              <span className="material-symbols-outlined text-[14px]">straighten</span>
+              Find Your Ring Size
             </button>
-          ))}
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+            {sizes.map(size => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => setSelectedSize(size)}
+                className={`py-2 border rounded font-label-md text-label-md transition-colors ${selectedSize === size ? 'border-primary bg-surface-container-low font-bold text-primary' : 'border-outline-variant hover:border-primary text-on-surface-variant'}`}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Craftsmanship note */}
-      <div className="flex items-start gap-2.5 bg-surface-container-low rounded-xl p-4 border border-outline-variant/50">
-        <span className="material-symbols-outlined text-secondary text-[20px]">auto_awesome</span>
-        <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-          <span className="font-semibold text-primary">Handcrafted to Order.</span> Every piece is made to measure by our master artisans — reach out and we&apos;ll guide you through metal, stone and sizing.
-        </p>
-      </div>
-
-      {/* Actions */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-4 border-t border-outline-variant/30">
-        <div className="flex items-center gap-3 sm:gap-4 flex-1">
-          {whatsappHref ? (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 bg-primary text-surface px-6 py-4 rounded-full font-label-lg text-label-lg uppercase tracking-wider hover:bg-tertiary transition-colors flex items-center justify-center gap-2"
-            >
-              <span className="material-symbols-outlined">chat</span>
-              Enquire on WhatsApp
-            </a>
-          ) : (
-            <Link
-              href="/contact"
-              className="flex-1 bg-primary text-surface px-6 py-4 rounded-full font-label-lg text-label-lg uppercase tracking-wider hover:bg-tertiary transition-colors flex items-center justify-center gap-2"
-            >
-              <span className="material-symbols-outlined">mail</span>
-              Enquire
-            </Link>
-          )}
-          <button
-            onClick={() => toggleWishlist(product.id)}
-            aria-label="Save to Wishlist"
-            disabled={isLikePending}
-            aria-busy={isLikePending || undefined}
-            className={`flex-shrink-0 w-14 h-14 rounded-full border flex items-center justify-center transition-all duration-200
-              ${isSaved ? 'border-[#C98A7D]/70 text-[#C98A7D] bg-[#FAF4F0]' : 'border-outline-variant/60 text-on-surface-variant hover:text-[#C98A7D] hover:border-[#C98A7D]'}
-            `}
-          >
-            {isLikePending ? <Spinner size={22} /> : <span className={`material-symbols-outlined text-[24px] transition-transform duration-200 ${isSaved ? 'font-variation-fill-1 scale-110' : ''}`}>favorite</span>}
-          </button>
-        </div>
-        <Link
-          href="/book-appointment"
-          className="flex-1 border border-secondary text-secondary px-6 py-4 rounded-full font-label-lg text-label-lg uppercase tracking-wider hover:bg-secondary-container/20 transition-colors flex items-center justify-center gap-2"
-        >
-          <span className="material-symbols-outlined">event</span>
-          Book Boutique / Video Appointment
-        </Link>
-      </div>
-
-      <div className="bg-surface-container-low p-4 rounded-xl border border-secondary/40 text-center space-y-2 mt-4">
-        <div className="flex items-center justify-center gap-2 mb-1">
-          <span className="material-symbols-outlined text-secondary">local_shipping</span>
-          <h4 className="font-label-md text-label-md font-semibold text-primary uppercase tracking-wider">Complimentary Shipping</h4>
-        </div>
-        <p className="font-body-sm text-body-sm text-on-surface-variant leading-normal">
-          Insured delivery Pan-India. Made to order, dispatched within 10-14 days.
-        </p>
+      {/* Trust strip */}
+      <div className="grid grid-cols-3 gap-3 border-t border-outline-variant/50 pt-5 text-center">
+        {[
+          { icon: 'schedule', label: '15-20 Days Atelier Crafting' },
+          { icon: 'verified', label: 'Certified Gold & Diamonds' },
+          { icon: 'local_shipping', label: 'Insured Pan-India Shipping' },
+        ].map((item) => (
+          <div key={item.label} className="flex flex-col items-center gap-1.5">
+            <span className="material-symbols-outlined text-[22px] text-secondary font-light">{item.icon}</span>
+            <span className="font-label-sm text-label-sm text-on-surface-variant leading-snug">{item.label}</span>
+          </div>
+        ))}
       </div>
 
       <SizeGuideModal isOpen={isSizeGuideOpen} onClose={() => setIsSizeGuideOpen(false)} />

@@ -268,3 +268,19 @@ html {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+/* Plain, easy-to-read typography for long legal text (currently the Terms page).
+   Unlayered on purpose so it wins over the Tailwind font utilities. */
+.legal-plain h1,
+.legal-plain h2,
+.legal-plain p,
+.legal-plain li,
+.legal-plain span:not(.material-symbols-outlined) {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+}
+
+.legal-plain .legal-body p,
+.legal-plain .legal-body li {
+  font-size: 16px;
+  line-height: 1.75;
+}

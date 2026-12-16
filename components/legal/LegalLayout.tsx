@@ -10,14 +10,16 @@ interface LegalLayoutProps {
   description: string;
   pageName: string;
   children: ReactNode;
+  /** Use a plain system font and larger body text */
+  plain?: boolean;
 }
 
-export default function LegalLayout({ eyebrow, title, description, pageName, children }: LegalLayoutProps) {
+export default function LegalLayout({ eyebrow, title, description, pageName, children, plain = false }: LegalLayoutProps) {
   return (
     <>
       <AnnouncementBar />
       <Header />
-      <main className="flex-grow w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 pt-4 sm:pt-6 pb-16 sm:pb-24">
+      <main className={`flex-grow w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 pt-4 sm:pt-6 pb-16 sm:pb-24${plain ? ' legal-plain' : ''}`}>
         <Breadcrumb
           items={[
             { label: 'Home', href: '/' },
@@ -31,7 +33,7 @@ export default function LegalLayout({ eyebrow, title, description, pageName, chi
           <p className="font-body-md text-body-md text-on-surface-variant mt-4 leading-relaxed">{description}</p>
         </div>
 
-        <div className="max-w-3xl mx-auto space-y-10 sm:space-y-14">{children}</div>
+        <div className="legal-body max-w-3xl mx-auto space-y-10 sm:space-y-14">{children}</div>
       </main>
       <Footer />
     </>

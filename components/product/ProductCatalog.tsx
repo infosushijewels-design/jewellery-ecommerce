@@ -3,6 +3,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import ProductCard from '@/components/product/ProductCard';
+import Pagination from '@/components/ui/Pagination';
 import FilterSidebar, {
   MetalKey,
   GemstoneKey,
@@ -44,6 +45,8 @@ const METAL_MATCHERS: Record<MetalKey, RegExp> = {
   '22k-gold': /\b22\s?k/i,
   platinum: /\bplatinum\b/i,
 };
+
+const PAGE_SIZE = 12;
 
 const GEMSTONE_KEYWORDS = ['pearl', 'emerald', 'ruby', 'sapphire', 'gemstone', 'gem'];
 
@@ -99,6 +102,7 @@ export default function ProductCatalog({
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
       const params = new URLSearchParams(searchParams.toString());
+      params.delete('page'); // any filter change starts again from page 1
       Object.entries(updates).forEach(([key, value]) => {
         if (value) params.set(key, value);
         else params.delete(key);
@@ -168,6 +172,18 @@ export default function ProductCatalog({
       .filter(({ gemstoneKey }) => selectedGemstones.length === 0 || selectedGemstones.includes(gemstoneKey))
       .map(({ product }) => product);
   }, [classified, selectedMetals, selectedGemstones]);
+
+  // Only one page of cards (and images) is rendered at a time; the page lives in ?page=
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const currentPage = Math.min(Math.max(1, Number(searchParams.get('page')) || 1), totalPages);
+  const pageProducts = filteredProducts.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const goToPage = (next: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next > 1) params.set('page', String(next));
+    else params.delete('page');
+    const query = params.toString();
+    router.push(`${pathname}${query ? `?${query}` : ''}`);
+  };
 
   const activeFilterCount =
     selectedMetals.length + selectedGemstones.length + (categoryParam ? 1 : 0) + (styleLabel ? 1 : 0);
@@ -242,7 +258,7 @@ export default function ProductCatalog({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-            {filteredProducts.map((product) => (
+            {pageProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 id={product.id}
@@ -259,6 +275,7 @@ export default function ProductCatalog({
             ))}
           </div>
         )}
+        <Pagination page={currentPage} totalPages={totalPages} onChange={goToPage} />
       </section>
     </div>
   );

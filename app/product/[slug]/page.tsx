@@ -2,11 +2,12 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import ProductActions from '@/components/product/ProductActions';
+import ProductInfoAccordion from '@/components/product/ProductInfoAccordion';
 import ProductGallery from '@/components/product/ProductGallery';
 import { getProductBySlug } from '@/lib/supabase/queries';
 import { createClient } from '@/lib/supabase/server';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 
 // Was fully dynamic (no caching at all) — every product page view paid full Supabase
 // query latency as part of TTFB. ISR lets most views serve from cache; a 60s staleness
@@ -18,6 +19,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProductBySlug(slug);
 
   if (!product) {
+    // Old links carried the internal SKU (e.g. "bangles-sku-7130-480f") — send them to the clean URL.
+    const cleanSlug = slug.replace(/-sku-[0-9a-z]+(-[0-9]+)?(?=-[0-9a-f]{4}$)/, '');
+    if (cleanSlug !== slug) permanentRedirect(`/product/${cleanSlug}`);
     notFound();
   }
 
@@ -45,7 +49,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <li><span className="text-outline">/</span></li>
             <li><Link href="/collections" className="hover:text-primary transition-colors">Jewellery</Link></li>
             <li><span className="text-outline">/</span></li>
-            <li aria-current="page" className="text-primary font-bold">{product.title}</li>
+            <li aria-current="page" className="text-primary font-bold">{product.title.replace(/\s*\(SKU:[^)]*\)\s*$/i, '').trim()}</li>
           </ol>
         </nav>
 
@@ -55,7 +59,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
           {/* Right: Product Details & Actions */}
           <div className="flex flex-col pt-4 lg:pt-8">
-            <div className="space-y-4 mb-8">
+            <div className="space-y-4 mb-4 empty:hidden">
               {(product.is_new_arrival || product.is_featured) && (
                 <div className="flex items-center gap-2">
                   {product.is_new_arrival && (
@@ -70,45 +74,23 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   )}
                 </div>
               )}
-              <h1 className="text-[26px] sm:text-headline-lg md:text-display-md text-primary font-normal leading-tight">
-                {product.title}
-              </h1>
-              <div className="flex items-center gap-4 text-on-surface-variant">
-                <span className="font-label-md text-label-md uppercase tracking-widest text-secondary font-semibold">
-                  {product.material}
-                </span>
-                <span className="w-1.5 h-1.5 rounded-full bg-outline-variant"></span>
-                <div className="flex items-center gap-1.5 font-label-md text-label-md">
-                  <span className="material-symbols-outlined text-[16px] text-secondary">verified</span>
-                  {product.certification || 'Certified'}
-                </div>
-              </div>
-              <p className="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
-                {product.description || 'Masterfully crafted to reflect brilliance from every angle. This exquisite piece embodies timeless elegance, making it a perfect addition to any collection.'}
-              </p>
-            </div>
-
-            <div className="py-6 border-y border-outline-variant/30 space-y-3">
-              <div>
-                <span className="text-[26px] sm:text-[34px] font-headline-md text-primary italic">Price on Request</span>
-                <p className="text-label-md font-label-md text-on-surface-variant mt-1 max-w-md leading-relaxed">
-                  Each piece is exclusively handcrafted in certified gold &amp; diamonds. Contact our concierge for today&apos;s gold rate and bespoke pricing.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 bg-[#FAF7F2] border border-[#E8D5C5] text-[#2D2024]/80 text-label-sm font-label-sm uppercase tracking-wider px-3.5 py-1.5 rounded-full">
-                <span className="material-symbols-outlined text-[16px] text-secondary">diamond</span>
-                Made Upon Order • 15–20 Days Atelier Crafting
-              </span>
             </div>
 
             <ProductActions product={{
               id: product.id,
               title: product.title,
-              sku: product.sku,
+              slug: product.slug,
               imageUrl: product.image_url,
               availableSizes: product.available_sizes,
               category: categoryName,
             }} />
+
+            <ProductInfoAccordion
+              description={product.description}
+              material={product.material}
+              certification={product.certification}
+              category={categoryName}
+            />
           </div>
         </div>
       </main>

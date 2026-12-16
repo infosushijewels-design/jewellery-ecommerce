@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import SectionHeading from './SectionHeading';
 import { useState } from 'react';
 
 export interface CategoryItem {
@@ -74,12 +75,11 @@ export default function CategoryMarquee({ items }: { items: CategoryItem[] }) {
 
   return (
     <section className="py-10 sm:py-16 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16 relative" id="categories">
-      {/* Header */}
-      <div className="text-center max-w-xl mx-auto mb-6 sm:mb-10">
-        <span className="font-label-sm text-label-sm text-secondary tracking-widest uppercase">Explore Categories</span>
-        <h2 className="font-headline-lg text-[24px] sm:text-headline-lg text-primary mt-1">Shop by Category</h2>
-        <p className="font-body-md text-body-md text-on-surface-variant mt-2">Discover beautiful jewellery designed for every day and special occasions.</p>
-      </div>
+      <SectionHeading
+        title="Shop by Category"
+        subtitle="Discover beautiful jewellery designed for every day and special occasions."
+        className="mb-6 sm:mb-10"
+      />
 
       {/* MOBILE & TABLET: auto-scrolling marquee (unchanged) */}
       <div className="relative overflow-hidden lg:hidden">

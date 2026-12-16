@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SectionHeading from './SectionHeading';
 import OurProductCard from './OurProductCard';
 import { getHomeProducts } from '@/lib/supabase/queries';
 
@@ -12,12 +13,9 @@ export default async function OurProducts() {
   return (
     <section className="py-12 sm:py-20 bg-surface-container-low border-y border-outline-variant/30 scroll-mt-[120px] lg:scroll-mt-[150px]" id="our-products">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-16">
-        <div className="relative flex flex-col items-center sm:block mb-8 sm:mb-12">
-          <div className="text-center">
-            <span className="font-label-sm text-label-sm text-secondary tracking-widest uppercase">Our Products</span>
-            <h2 className="font-headline-lg text-[24px] sm:text-headline-lg text-primary mt-1">Discover our jewellery collection</h2>
-          </div>
-          <Link className="mt-3 sm:mt-0 sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 font-label-lg text-label-lg text-primary hover:text-secondary flex items-center gap-1 group flex-shrink-0" href="/collections">
+        <SectionHeading title="Discover our jewellery collection" className="mb-4" />
+        <div className="flex justify-center mb-8 sm:mb-10">
+          <Link className="font-label-lg text-label-lg text-primary hover:text-secondary flex items-center gap-1 group" href="/collections">
             View All
             <span className="material-symbols-outlined text-[16px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
           </Link>

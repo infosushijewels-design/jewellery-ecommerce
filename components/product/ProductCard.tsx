@@ -102,12 +102,12 @@ export default function ProductCard({
           onClick={(e) => { e.preventDefault(); toggleWishlist(id); }}
           aria-label="Save to Wishlist"
           disabled={isLikePending}
-          className={`absolute top-2.5 right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center transition-all duration-200 z-10 shadow-sm hover:scale-110 ${isSaved ? 'text-[#C94040]' : 'text-[#2D2024]/50 hover:text-[#C94040]'}`}
+          className={`absolute top-2.5 right-2.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center transition-all duration-200 z-10 shadow-sm hover:scale-110 ${isSaved ? 'text-[#C94040]' : 'text-[#2D2024]/50 hover:text-[#C94040]'}`}
         >
           {isLikePending ? (
-            <Spinner size={14} />
+            <Spinner size={12} />
           ) : (
-            <span className={`material-symbols-outlined text-[15px] sm:text-[17px] leading-none transition-transform duration-200 ${isSaved ? 'font-variation-fill-1 scale-110' : ''}`}>favorite</span>
+            <span className={`material-symbols-outlined text-[13px] sm:text-[15px] leading-none transition-transform duration-200 ${isSaved ? 'font-variation-fill-1 scale-110' : ''}`}>favorite</span>
           )}
         </button>
         <button
@@ -124,9 +124,9 @@ export default function ProductCard({
           )}
         </button>
       </div>
-      <div className="pt-2.5 pb-3 px-0.5 flex flex-col gap-1">
+      <div className="pt-3 pb-4 px-3.5 sm:px-4 flex flex-col gap-1">
         <Link href={`/product/${slug}`} className="block">
-          <h3 className="text-[12px] sm:text-[13.5px] font-medium text-[#2D2024] leading-snug line-clamp-2 hover:text-[#8A6F3C] transition-colors">{displayName}</h3>
+          <h3 className="text-[13px] sm:text-[14px] font-medium tracking-[0.02em] text-[#2D2024] leading-snug line-clamp-2 hover:text-[#8A6F3C] transition-colors">{displayName}</h3>
         </Link>
       </div>
     </article>

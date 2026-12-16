@@ -1,7 +1,7 @@
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
-import OurProductCard from '@/components/home/OurProductCard';
+import PaginatedProductGrid from '@/components/product/PaginatedProductGrid';
 import { getProductsByAudience } from '@/lib/supabase/queries';
 import Link from 'next/link';
 
@@ -47,18 +47,7 @@ export default async function ForHimPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-            {products.map((product) => (
-              <OurProductCard
-                key={product.id}
-                id={product.id}
-                imageSrc={product.image_url}
-                title={product.title}
-                material={product.material}
-                slug={product.slug}
-              />
-            ))}
-          </div>
+          <PaginatedProductGrid products={products} />
         )}
       </main>
       <Footer />

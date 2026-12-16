@@ -86,7 +86,7 @@ export default function AnnouncementBar() {
         {/* Clickable Appointment Option */}
         <Link
           href="/book-appointment"
-          className="inline-flex items-center gap-1.5 text-secondary-fixed hover:text-surface font-semibold transition-colors group underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-1.5 text-secondary-fixed hover:text-surface font-semibold transition-colors group"
         >
           <span
             className="material-symbols-outlined text-[14px] leading-none text-secondary-fixed group-hover:text-surface transition-colors"
@@ -94,7 +94,7 @@ export default function AnnouncementBar() {
           >
             calendar_month
           </span>
-          <span>Book a Personalised Appointment</span>
+          <span className="underline-offset-4 group-hover:underline">Book a Personalised Appointment</span>
         </Link>
 
         {/* Separator before Customize Jewellery option */}
@@ -103,7 +103,7 @@ export default function AnnouncementBar() {
         {/* Reuses the same destination as the "Customize Your Jewellery" CTA below the hero */}
         <Link
           href="/customize-your-design"
-          className="inline-flex items-center gap-1.5 text-secondary-fixed hover:text-surface font-semibold transition-colors group underline-offset-4 hover:underline"
+          className="inline-flex items-center gap-1.5 text-secondary-fixed hover:text-surface font-semibold transition-colors group"
         >
           <span
             className="material-symbols-outlined text-[14px] leading-none text-secondary-fixed group-hover:text-surface transition-colors"
@@ -111,7 +111,7 @@ export default function AnnouncementBar() {
           >
             diamond
           </span>
-          <span>Customize Jewellery</span>
+          <span className="underline-offset-4 group-hover:underline">Customize Jewellery</span>
         </Link>
       </div>
     </aside>

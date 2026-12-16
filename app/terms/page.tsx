@@ -19,6 +19,7 @@ export default async function TermsPage() {
       title="Terms & Conditions"
       description="Please read these terms carefully before using our website or purchasing from Sushi Jewels."
       pageName="Terms & Conditions"
+      plain
     >
       <LegalSection title="Authenticity Guarantee & Hallmarking Disclosure" icon="verified">
         <p>

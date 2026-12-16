@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export type MetalKey = '18k-yellow' | '18k-rose' | '18k-white' | '22k-gold' | 'platinum';
 export type GemstoneKey = 'solitaire' | 'gemstone' | 'plain-gold';
@@ -95,6 +95,19 @@ export default function FilterSidebar({
 }: FilterSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const chips = variant === 'chips';
+
+  // While the mobile sheet is open: freeze the page behind it and close on Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = original;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen]);
 
   const sidebarContent = (
     <div className="space-y-6">
@@ -221,7 +234,9 @@ export default function FilterSidebar({
       {/* Mobile: Filter toggle button */}
       <div className="lg:hidden mb-4">
         <button
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={() => setIsOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
           className="flex items-center gap-2 px-4 py-2.5 border border-outline-variant/60 rounded-full bg-surface font-label-md text-label-md text-primary hover:border-secondary transition-colors w-full sm:w-auto justify-center sm:justify-start"
         >
           <span className="material-symbols-outlined text-[18px] text-secondary">tune</span>
@@ -232,14 +247,49 @@ export default function FilterSidebar({
             </span>
           )}
           <span className="material-symbols-outlined text-[18px] ml-auto sm:ml-2 text-on-surface-variant">
-            {isOpen ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
+            keyboard_arrow_up
           </span>
         </button>
 
-        {/* Mobile collapsible filter panel */}
+        {/* Mobile bottom sheet */}
         {isOpen && (
-          <div className="mt-3 bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/50">
-            {sidebarContent}
+          <div className="fixed inset-0 z-[300] flex items-end" role="dialog" aria-modal="true" aria-label="Filters">
+            <style>{`
+              @keyframes filter-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+              @keyframes filter-fade-in { from { opacity: 0; } to { opacity: 1; } }
+              @media (prefers-reduced-motion: reduce) { .filter-anim { animation: none !important; } }
+            `}</style>
+            <div
+              className="filter-anim absolute inset-0 bg-primary/50"
+              style={{ animation: 'filter-fade-in 0.2s ease-out' }}
+              onClick={() => setIsOpen(false)}
+            />
+            <div
+              className="filter-anim relative w-full max-h-[85dvh] flex flex-col bg-surface-container-lowest rounded-t-2xl shadow-2xl"
+              style={{ animation: 'filter-sheet-up 0.28s ease-out' }}
+            >
+              <div className="relative flex items-center justify-center py-3 flex-shrink-0">
+                <span aria-hidden="true" className="w-10 h-1 rounded-full bg-outline-variant" />
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Close filters"
+                  className="absolute right-3 top-1.5 w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low"
+                >
+                  <span className="material-symbols-outlined text-[20px]">close</span>
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">{sidebarContent}</div>
+              <div className="flex-shrink-0 border-t border-outline-variant/40 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="w-full bg-primary text-surface py-3.5 rounded-full font-label-lg text-label-lg uppercase tracking-wider"
+                >
+                  Show {resultCount} {resultCount === 1 ? 'piece' : 'pieces'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

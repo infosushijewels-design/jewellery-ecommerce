@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import AnnouncementBar from '@/components/layout/AnnouncementBar';
-import ProductCard from '@/components/product/ProductCard';
+import PaginatedProductGrid from '@/components/product/PaginatedProductGrid';
 import { useAuth } from '@/lib/context/AuthContext';
 import { useWishlist } from '@/lib/context/WishlistContext';
 import { createClient } from '@/lib/supabase/client';
@@ -93,23 +93,7 @@ export default function WishlistPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-            {products.map(product => (
-              <ProductCard
-                key={product.id}
-                id={product.id}
-                imageSrc={product.image_url}
-                imageAlt={product.title}
-                badge={product.badge || undefined}
-                material={product.material}
-                title={product.title}
-                certification={product.certification || 'Verified'}
-                isNewArrival={product.is_new_arrival}
-                isFeatured={product.is_featured}
-                slug={product.slug}
-              />
-            ))}
-          </div>
+          <PaginatedProductGrid products={products} />
         )}
       </main>
       <Footer />

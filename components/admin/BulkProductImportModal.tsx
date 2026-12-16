@@ -53,7 +53,7 @@ function normalizeImportRow(row: Record<string, unknown>): BulkProductRow | null
   const resolvedTitle = rawTitle
     ? rawTitle
     : subcategory
-    ? `${subcategory}${sku ? ` (SKU: ${sku})` : ''}`
+    ? subcategory
     : `${mainCategory} Design ${sku || productNo}`.trim();
 
   const purity = cell(row, 'Gold Purity / Karat');

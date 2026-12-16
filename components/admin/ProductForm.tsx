@@ -220,7 +220,11 @@ export default function ProductForm({ mode, productId, initialProduct }: Product
     }
     setIsSubmitting(true);
 
-    const slug = slugify(form.title) || `jewel-${Date.now()}`;
+    // Keep the existing URL on edit; new products get a short random suffix because names can repeat.
+    const slug =
+      mode === 'edit' && initialProduct?.slug
+        ? initialProduct.slug
+        : `${slugify(form.title) || 'jewel'}-${Math.random().toString(16).slice(2, 6)}`;
 
     const productPayload = {
       title: form.title,
@@ -323,7 +327,7 @@ export default function ProductForm({ mode, productId, initialProduct }: Product
               className="w-full bg-white border border-[#E8D5C5] rounded-xl px-4 py-2.5 text-sm text-[#2D2024] focus:outline-none focus:border-[#B99A62]"
             />
             {form.title.trim() && (
-              <p className="text-[11px] text-[#2D2024]/50 mt-1 font-mono">/product/{slugify(form.title)}</p>
+              <p className="text-[11px] text-[#2D2024]/50 mt-1 font-mono">/product/{mode === 'edit' && initialProduct?.slug ? initialProduct.slug : `${slugify(form.title)}-····`}</p>
             )}
           </div>
 

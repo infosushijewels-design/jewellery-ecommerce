@@ -27,17 +27,40 @@ function jsonError(error: string, status: number) {
 }
 
 function compositePrompt(category: string | null) {
-  const piece = category ? category.toLowerCase().replace(/s$/, '') : 'jewellery piece';
-  return `You are editing the FIRST photo (a person) to realistically show them wearing the jewellery piece shown in the SECOND photo.
+  const piece = category ? category.toLowerCase() : 'jewellery';
+  return `TASK: Virtual jewellery try-on. This is a LOCAL PHOTO EDIT, not a new picture.
 
-Instructions:
-1. Look only at the jewellery item itself in the second image — a ${piece}. Ignore and discard everything else in that image: mannequin, hand model, display stand, props, studio background, watermarks, text, or technical/CAD drawings.
-2. Composite ONLY that jewellery piece onto the person in the first photo, placed anatomically correct for a ${piece} (e.g. a necklace rests on the neck/collarbone, earrings hang from the earlobes, a ring sits on a finger, a bracelet/bangle wraps the wrist).
-3. Match the piece's scale, perspective and angle to the person's body. Add realistic shadows, highlights, occlusion (e.g. hair or collar in front of a necklace chain where appropriate) and reflections so it looks physically worn, not pasted on.
-4. Do NOT change the person's face, skin tone, hair, clothing, pose, or background in any way. Only add the jewellery.
-5. Output a single photorealistic image at the same resolution/aspect ratio as the first photo. Do not add borders, watermarks, or text.
+IMAGE 1 = the customer's own photo. It is the base image and must be preserved exactly.
+IMAGE 2 = the product photo. Use it ONLY as a reference for the jewellery design (category: ${piece}).
 
-If the person's relevant body part (neck for necklace/earrings, hand for a ring, wrist for a bracelet/bangle) is not visible in the first photo, do not guess — in that case respond with text explaining what is missing instead of an image.`;
+THE ONLY ALLOWED CHANGE:
+Add the jewellery from IMAGE 2 onto the customer in IMAGE 1, so they are wearing it. The only other pixels you may touch are the small soft shadow and reflections that the jewellery itself casts where it rests on the body.
+
+STRICTLY DO NOT CHANGE ANYTHING ELSE IN IMAGE 1:
+- Face: same identity, features, expression, eyes, eyebrows, lips, teeth and makeup.
+- Skin: same tone, texture, marks, moles, wrinkles and blemishes. No smoothing, whitening or beautification.
+- Hair: same style, colour, length and strands.
+- Body: same shape, size, pose, head angle, hands and fingers.
+- Clothing: same garments, colours, patterns, folds and neckline.
+- Background and any objects: identical.
+- Photo itself: same framing, crop, zoom, aspect ratio, camera angle, lighting, exposure, colour balance, sharpness and noise. No filters, retouching, relighting, upscaling style or background blur.
+- Keep any jewellery, glasses, watch or accessory the customer is already wearing, unless the new piece must sit in exactly the same spot.
+
+JEWELLERY ACCURACY:
+- Take only the jewellery from IMAGE 2. Ignore its mannequin, hand or ear model, display stand, box, fabric, props, background, watermark, text and CAD drawings.
+- Reproduce the design faithfully: same shape, metal colour, stone count, stone colour, pattern and number of pieces. Do not redesign, simplify or embellish it.
+- If IMAGE 2 shows a set (for example pendant with matching earrings), add each piece of the set where the body part is visible.
+
+PLACEMENT AND REALISM:
+- Necklace, pendant or mangalsutra: around the neck, following the collarbone, going behind hair and collar where natural.
+- Earrings: hanging from the earlobes; only on ears that are visible.
+- Ring: on one finger of a visible hand.
+- Bracelet or bangles: wrapped around a visible wrist.
+- Use true-to-life scale for the customer's body, correct perspective, natural contact shadows, and highlights that match the light already in IMAGE 1. It must look worn, not pasted on.
+
+IF THE NEEDED BODY PART IS NOT VISIBLE (neck, ears, hand or wrist): do not invent, redraw or extend the body. Return only a short, polite text telling the customer which photo to upload instead.
+
+OUTPUT: one photorealistic image that is IMAGE 1, unchanged except for the added jewellery. No text, border or watermark.`;
 }
 
 /** Downloads a product photo from a trusted host only: no redirects, a time limit, a size cap, and it must really be an image. */

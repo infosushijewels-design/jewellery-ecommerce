@@ -34,7 +34,7 @@ export default function LegalContent({ page }: { page: LegalPage }) {
   const sections = blocks.filter((b): b is Extract<LegalBlock, { type: 'section' }> => b.type === 'section');
 
   return (
-    <LegalLayout eyebrow="Legal" title={page.title} description={page.summary || ''} pageName={page.title}>
+    <LegalLayout eyebrow="Legal" title={page.title} description={page.summary || ''} pageName={page.title} plain={page.slug === 'terms'}>
       {intro.length > 0 && (
         <div className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed space-y-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-2 [&_strong]:text-primary [&_strong]:font-semibold">
           {renderBlocks(intro)}
