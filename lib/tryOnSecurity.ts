@@ -66,7 +66,7 @@ export function resolveTrustedImageUrl(raw: string, siteOrigin: string, hosts: S
   return url;
 }
 
-export type GeminiFailure = { retryable: boolean; kind: 'busy' | 'timeout' | 'blocked' | 'config' | 'other' };
+export type GeminiFailure = { retryable: boolean; kind: 'busy' | 'timeout' | 'blocked' | 'config' | 'no_quota' | 'other' };
 
 /** Sorts a Gemini SDK / network error into "worth trying the backup model" or not. */
 export function classifyGeminiError(err: unknown): GeminiFailure {
@@ -74,6 +74,8 @@ export function classifyGeminiError(err: unknown): GeminiFailure {
   const status = typeof e?.status === 'number' ? e.status : undefined;
   const message = String(e?.message ?? '');
   if (e?.name === 'TimeoutError' || e?.name === 'AbortError' || /timed? ?out|aborted/i.test(message)) return { retryable: true, kind: 'timeout' };
+  // A quota of zero (e.g. image models on a free-tier key) never recovers by waiting — billing has to be enabled.
+  if (/limit: 0\b/i.test(message)) return { retryable: false, kind: 'no_quota' };
   if (status === 429 || /quota|rate limit|resource.?exhausted/i.test(message)) return { retryable: true, kind: 'busy' };
   if (status !== undefined && status >= 500) return { retryable: true, kind: 'busy' };
   if (status === 404) return { retryable: true, kind: 'config' }; // model retired / name wrong — the backup may still work

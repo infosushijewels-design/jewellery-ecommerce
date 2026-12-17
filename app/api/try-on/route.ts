@@ -198,8 +198,12 @@ export async function POST(req: Request) {
 
     if (result === null) {
       const has = (kind: GeminiFailure['kind']) => failures.some((f) => f.kind === kind);
-      const lastFailure: { kind: GeminiFailure['kind'] } = { kind: has('blocked') ? 'blocked' : has('busy') ? 'busy' : has('timeout') ? 'timeout' : 'other' };
+      const lastFailure: { kind: GeminiFailure['kind'] } = { kind: has('blocked') ? 'blocked' : has('no_quota') ? 'no_quota' : has('busy') ? 'busy' : has('timeout') ? 'timeout' : 'other' };
       if (lastFailure.kind === 'blocked') return jsonError('That photo could not be used. Please try a different one.', 422);
+      if (lastFailure.kind === 'no_quota') {
+        console.error('Try-on: this Gemini API key has no image quota. Enable billing for its Google AI Studio project.');
+        return jsonError('Virtual try-on is unavailable at the moment. Please check back later.', 503);
+      }
       if (lastFailure.kind === 'timeout') return jsonError('The try-on took too long. Please try again.', 504);
       if (lastFailure.kind === 'busy') return jsonError('The try-on is very busy right now. Please try again in a minute.', 503);
       return jsonError('Something went wrong generating your try-on. Please try again.', 500);

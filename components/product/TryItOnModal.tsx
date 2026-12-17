@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/lib/context/ToastContext';
+import { getTryOnZone, type TryOnModel } from '@/lib/tryOnModels';
 
 interface TryItOnModalProps {
   isOpen: boolean;
@@ -140,9 +141,18 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const [resultImage, setResultImage] = useState<string | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const [isLoadingModel, setIsLoadingModel] = useState(false);
+  // Only models whose image file actually loads are offered
+  const [availableModelIds, setAvailableModelIds] = useState<string[]>([]);
+  // Bumped on every new photo choice so a slow model download can't overwrite a newer one
+  const modelRequestRef = useRef(0);
   const { showToast } = useToast();
 
   if (!isOpen) return null;
+
+  const tryOnZone = getTryOnZone(category, productTitle);
+  const hasModels = tryOnZone.models.some((m) => availableModelIds.includes(m.id));
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -153,6 +163,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
       return;
     }
 
+    modelRequestRef.current += 1;
+    setIsLoadingModel(false);
+    setSelectedModelId(null);
     setSelfieFile(file);
     setResultImage(null);
     setResultError(null);
@@ -162,11 +175,38 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   };
 
   const handleReset = () => {
+    modelRequestRef.current += 1;
+    setIsLoadingModel(false);
+    setSelectedModelId(null);
     setSelfieFile(null);
     setSelfiePreview(null);
     setResultImage(null);
     setResultError(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleModelSelect = async (model: TryOnModel) => {
+    const requestId = ++modelRequestRef.current;
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setSelectedModelId(model.id);
+    setSelfiePreview(model.imageUrl);
+    setSelfieFile(null);
+    setResultError(null);
+    setIsLoadingModel(true);
+
+    try {
+      const res = await fetch(model.imageUrl);
+      const blob = await res.blob();
+      if (!res.ok || !blob.type.startsWith('image/')) throw new Error('Model image unavailable');
+      if (requestId !== modelRequestRef.current) return;
+      setSelfieFile(new File([blob], `${model.id}.jpg`, { type: blob.type }));
+    } catch {
+      if (requestId !== modelRequestRef.current) return;
+      handleReset();
+      showToast('Could not load that model. Please pick another or upload your photo.', 'error');
+    } finally {
+      if (requestId === modelRequestRef.current) setIsLoadingModel(false);
+    }
   };
 
   const handleClose = () => {
@@ -253,7 +293,11 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             </div>
           ) : selfiePreview ? (
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-surface-container-low">
-              <img src={selfiePreview} alt="Your selfie" className="w-full h-full object-cover" />
+              <img
+                src={selfiePreview}
+                alt={tryOnZone.models.find((m) => m.id === selectedModelId)?.alt ?? 'Your selfie'}
+                className="w-full h-full object-cover"
+              />
               <button
                 onClick={handleReset}
                 className="absolute top-2 right-2 bg-surface/90 backdrop-blur-sm text-primary rounded-full w-8 h-8 flex items-center justify-center shadow-sm hover:bg-surface transition-colors"
@@ -285,7 +329,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             className="hidden"
           />
 
-          {!selfiePreview && (
+          {(!selfiePreview || (selectedModelId && !resultImage && !isProcessing)) && (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -294,6 +338,39 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
               <span className="material-symbols-outlined text-[18px]">upload</span>
               Choose Photo
             </button>
+          )}
+
+          {!resultImage && !isProcessing && (
+            <div className={hasModels ? 'space-y-3' : 'hidden'}>
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-outline-variant/40" />
+                <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Or try on a model</span>
+                <span className="h-px flex-1 bg-outline-variant/40" />
+              </div>
+              <p className="font-body-sm text-body-sm text-outline text-center">{tryOnZone.subtitle}</p>
+              <div className="grid grid-cols-3 gap-3">
+                {tryOnZone.models.map((model) => (
+                  <button
+                    key={model.id}
+                    type="button"
+                    onClick={() => handleModelSelect(model)}
+                    disabled={isLoadingModel}
+                    aria-pressed={selectedModelId === model.id}
+                    aria-label={model.label}
+                    className={`aspect-square rounded-xl overflow-hidden border-2 bg-surface-container-low transition-colors disabled:cursor-wait ${
+                      selectedModelId === model.id ? 'border-secondary' : 'border-transparent hover:border-secondary/50'
+                    } ${availableModelIds.includes(model.id) ? '' : 'hidden'}`}
+                  >
+                    <img
+                      src={model.imageUrl}
+                      alt={model.alt}
+                      onLoad={() => setAvailableModelIds((ids) => (ids.includes(model.id) ? ids : [...ids, model.id]))}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           <div className="flex items-center gap-2 text-outline">
@@ -312,7 +389,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             <div className="flex items-start gap-2 bg-secondary-container/20 border border-secondary/30 rounded-xl p-3">
               <span className="material-symbols-outlined text-secondary text-[18px] flex-shrink-0">check_circle</span>
               <p className="font-body-sm text-body-sm text-primary">
-                Here&apos;s how {productTitle} looks on you!
+                Here&apos;s how {productTitle} looks on {selectedModelId ? 'our model' : 'you'}!
               </p>
             </div>
           )}
