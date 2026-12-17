@@ -152,7 +152,8 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   if (!isOpen) return null;
 
   const tryOnZone = getTryOnZone(category, productTitle);
-  const hasModels = tryOnZone.models.some((m) => availableModelIds.includes(m.id));
+  const visibleModelCount = tryOnZone.models.filter((m) => availableModelIds.includes(m.id)).length;
+  const hasModels = visibleModelCount > 0;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -199,7 +200,8 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
       const blob = await res.blob();
       if (!res.ok || !blob.type.startsWith('image/')) throw new Error('Model image unavailable');
       if (requestId !== modelRequestRef.current) return;
-      setSelfieFile(new File([blob], `${model.id}.jpg`, { type: blob.type }));
+      const extension = blob.type.split('/')[1].replace('jpeg', 'jpg');
+      setSelfieFile(new File([blob], `${model.id}.${extension}`, { type: blob.type }));
     } catch {
       if (requestId !== modelRequestRef.current) return;
       handleReset();
@@ -348,7 +350,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
                 <span className="h-px flex-1 bg-outline-variant/40" />
               </div>
               <p className="font-body-sm text-body-sm text-outline text-center">{tryOnZone.subtitle}</p>
-              <div className="grid grid-cols-3 gap-3">
+              <div className={`grid gap-3 ${visibleModelCount === 2 ? 'grid-cols-2 max-w-[240px] mx-auto' : 'grid-cols-3'}`}>
                 {tryOnZone.models.map((model) => (
                   <button
                     key={model.id}

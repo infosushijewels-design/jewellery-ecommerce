@@ -19,7 +19,7 @@ export interface TryOnZoneConfig {
 const model = (zone: TryOnZone, n: number, alt: string): TryOnModel => ({
   id: `${zone}-${n}`,
   label: `Model ${n}`,
-  imageUrl: `/images/tryon-models/${zone}-${n}.jpg`,
+  imageUrl: `/images/tryon-models/${zone}-${n}.png`,
   alt,
 });
 
@@ -29,7 +29,7 @@ export const TRY_ON_ZONES: Record<TryOnZone, TryOnZoneConfig> = {
     zone: 'neck',
     label: 'Or try on a neck model',
     subtitle: 'Choose a neck model',
-    models: [1, 2, 3].map((n) => model('neck', n, `Neck and collarbone portrait, model ${n}`)),
+    models: [1, 2].map((n) => model('neck', n, `Neck and collarbone portrait, model ${n}`)),
   },
   ear: {
     zone: 'ear',
@@ -41,7 +41,7 @@ export const TRY_ON_ZONES: Record<TryOnZone, TryOnZoneConfig> = {
     zone: 'wrist',
     label: 'Or try on a wrist model',
     subtitle: 'Choose a wrist model',
-    models: [1, 2, 3].map((n) => model('wrist', n, `Hand and wrist, model ${n}`)),
+    models: [1, 2].map((n) => model('wrist', n, `Hand and wrist, model ${n}`)),
   },
   hand: {
     zone: 'hand',
