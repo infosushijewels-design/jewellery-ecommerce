@@ -143,11 +143,31 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const cameraRequestRef = useRef(0);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [isStartingCamera, setIsStartingCamera] = useState(false);
   // Only models whose image file actually loads are offered
   const [availableModelIds, setAvailableModelIds] = useState<string[]>([]);
   // Bumped on every new photo choice so a slow model download can't overwrite a newer one
   const modelRequestRef = useRef(0);
   const { showToast } = useToast();
+
+  // Show the webcam stream once its <video> element exists
+  useEffect(() => {
+    if (isCameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+    }
+  }, [isCameraOpen]);
+
+  // Never leave the webcam light on if the modal unmounts
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -155,15 +175,15 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const visibleModelCount = tryOnZone.models.filter((m) => availableModelIds.includes(m.id)).length;
   const hasModels = visibleModelCount > 0;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const stopCamera = () => {
+    cameraRequestRef.current += 1;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setIsCameraOpen(false);
+    setIsStartingCamera(false);
+  };
 
-    if (!file.type.startsWith('image/')) {
-      showToast('Please upload a valid image file.', 'error');
-      return;
-    }
-
+  const applyPhoto = (file: File) => {
     modelRequestRef.current += 1;
     setIsLoadingModel(false);
     setSelectedModelId(null);
@@ -175,7 +195,80 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     reader.readAsDataURL(file);
   };
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Please upload a valid image file.', 'error');
+      return;
+    }
+
+    applyPhoto(file);
+  };
+
+  const handleTakePhoto = async () => {
+    // Live camera inside the page on every device. Where the browser can't offer it (e.g. plain http on a phone),
+    // fall back to the phone's own camera app via the capture input.
+    if (!navigator.mediaDevices?.getUserMedia) {
+      cameraInputRef.current?.click();
+      return;
+    }
+
+    const requestId = ++cameraRequestRef.current;
+    setIsStartingCamera(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
+        audio: false,
+      });
+      if (requestId !== cameraRequestRef.current) {
+        // closed or cancelled while the browser was asking for permission
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
+      setIsCameraOpen(true);
+    } catch (err) {
+      if (requestId !== cameraRequestRef.current) return;
+      const name = err instanceof DOMException ? err.name : '';
+      showToast(
+        name === 'NotAllowedError' || name === 'SecurityError'
+          ? 'Camera access was blocked. Allow the camera in your browser, or upload a photo instead.'
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'No camera found on this device. Please upload a photo instead.'
+            : 'Could not start the camera. Please upload a photo instead.',
+        'error'
+      );
+    } finally {
+      if (requestId === cameraRequestRef.current) setIsStartingCamera(false);
+    }
+  };
+
+  const handleCapture = async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+    // Same centre square the customer sees in the preview, mirrored like the preview
+    const size = Math.min(video.videoWidth, video.videoHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(size, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, (video.videoWidth - size) / 2, (video.videoHeight - size) / 2, size, size, 0, 0, size, size);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    stopCamera();
+    if (!blob) {
+      showToast('Could not capture the photo. Please try again.', 'error');
+      return;
+    }
+    applyPhoto(new File([blob], 'selfie.jpg', { type: 'image/jpeg' }));
+  };
+
   const handleReset = () => {
+    stopCamera();
     modelRequestRef.current += 1;
     setIsLoadingModel(false);
     setSelectedModelId(null);
@@ -184,11 +277,14 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setResultImage(null);
     setResultError(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
 
   const handleModelSelect = async (model: TryOnModel) => {
     const requestId = ++modelRequestRef.current;
+    stopCamera();
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
     setSelectedModelId(model.id);
     setSelfiePreview(model.imageUrl);
     setSelfieFile(null);
@@ -282,6 +378,32 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
           {/* Upload / Preview Area */}
           {isProcessing ? (
             <TryOnLoader selfiePreview={selfiePreview} productImageUrl={productImageUrl} />
+          ) : isCameraOpen ? (
+            <div className="space-y-2">
+              <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-secondary/40 bg-black">
+                <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover [transform:scaleX(-1)]" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-6 p-4 bg-gradient-to-t from-black/50 to-transparent">
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    aria-label="Cancel camera"
+                    className="w-10 h-10 rounded-full bg-surface/90 text-primary flex items-center justify-center shadow-sm hover:bg-surface transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">close</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCapture}
+                    aria-label="Take photo"
+                    className="w-16 h-16 rounded-full bg-surface border-4 border-secondary shadow-lg hover:scale-105 active:scale-95 transition-transform"
+                  />
+                  <span className="w-10" aria-hidden="true" />
+                </div>
+              </div>
+              <p className="font-body-sm text-body-sm text-outline text-center">
+                Look straight at the camera, or show your hand, then tap the round button.
+              </p>
+            </div>
           ) : resultImage ? (
             <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-surface-container-low">
               <img src={resultImage} alt={`${productTitle} try-on preview`} className="w-full h-full object-cover" />
@@ -322,8 +444,10 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             </button>
           )}
 
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+          {/* Phones: opens the camera app directly */}
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="user"
@@ -331,15 +455,28 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             className="hidden"
           />
 
-          {(!selfiePreview || (selectedModelId && !resultImage && !isProcessing)) && (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full border border-secondary text-secondary hover:bg-secondary-container/20 py-3 rounded-full font-label-lg text-label-lg uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[18px]">upload</span>
-              Choose Photo
-            </button>
+          {!isCameraOpen && (!selfiePreview || (selectedModelId && !resultImage && !isProcessing)) && (
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="border border-secondary text-secondary hover:bg-secondary-container/20 py-3 rounded-full font-label-lg text-label-lg uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
+              >
+                <span className="material-symbols-outlined text-[18px]">upload</span>
+                Choose Photo
+              </button>
+              <button
+                type="button"
+                onClick={handleTakePhoto}
+                disabled={isStartingCamera || isLoadingModel}
+                className="border border-secondary text-secondary hover:bg-secondary-container/20 py-3 rounded-full font-label-lg text-label-lg uppercase tracking-wider transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-wait"
+              >
+                <span className={`material-symbols-outlined text-[18px] ${isStartingCamera ? 'animate-spin' : ''}`}>
+                  {isStartingCamera ? 'progress_activity' : 'photo_camera'}
+                </span>
+                Take Photo
+              </button>
+            </div>
           )}
 
           {!resultImage && !isProcessing && (
