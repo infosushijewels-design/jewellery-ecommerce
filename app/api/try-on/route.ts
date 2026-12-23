@@ -11,6 +11,7 @@ import {
   trustedImageHosts,
   type GeminiFailure,
 } from '@/lib/tryOnSecurity';
+import { buildTryOnPrompt, cannotFitResponse, parseCannotFit, resolveZone, sanitizePiece } from '@/lib/tryOnPrompt';
 
 // Image generation is slower than the old JSON-only analysis call, so this stays close to the platform ceiling.
 export const maxDuration = 60;
@@ -24,43 +25,6 @@ const RATE_LIMITS = { perIpPerHour: 10, globalPerHour: 300 };
 
 function jsonError(error: string, status: number) {
   return NextResponse.json({ error }, { status });
-}
-
-function compositePrompt(category: string | null) {
-  const piece = category ? category.toLowerCase() : 'jewellery';
-  return `TASK: Virtual jewellery try-on. This is a LOCAL PHOTO EDIT, not a new picture.
-
-IMAGE 1 = the customer's own photo. It is the base image and must be preserved exactly.
-IMAGE 2 = the product photo. Use it ONLY as a reference for the jewellery design (category: ${piece}).
-
-THE ONLY ALLOWED CHANGE:
-Add the jewellery from IMAGE 2 onto the customer in IMAGE 1, so they are wearing it. The only other pixels you may touch are the small soft shadow and reflections that the jewellery itself casts where it rests on the body.
-
-STRICTLY DO NOT CHANGE ANYTHING ELSE IN IMAGE 1:
-- Face: same identity, features, expression, eyes, eyebrows, lips, teeth and makeup.
-- Skin: same tone, texture, marks, moles, wrinkles and blemishes. No smoothing, whitening or beautification.
-- Hair: same style, colour, length and strands.
-- Body: same shape, size, pose, head angle, hands and fingers.
-- Clothing: same garments, colours, patterns, folds and neckline.
-- Background and any objects: identical.
-- Photo itself: same framing, crop, zoom, aspect ratio, camera angle, lighting, exposure, colour balance, sharpness and noise. No filters, retouching, relighting, upscaling style or background blur.
-- Keep any jewellery, glasses, watch or accessory the customer is already wearing, unless the new piece must sit in exactly the same spot.
-
-JEWELLERY ACCURACY:
-- Take only the jewellery from IMAGE 2. Ignore its mannequin, hand or ear model, display stand, box, fabric, props, background, watermark, text and CAD drawings.
-- Reproduce the design faithfully: same shape, metal colour, stone count, stone colour, pattern and number of pieces. Do not redesign, simplify or embellish it.
-- If IMAGE 2 shows a set (for example pendant with matching earrings), add each piece of the set where the body part is visible.
-
-PLACEMENT AND REALISM:
-- Necklace, pendant or mangalsutra: around the neck, following the collarbone, going behind hair and collar where natural.
-- Earrings: hanging from the earlobes; only on ears that are visible.
-- Ring: on one finger of a visible hand.
-- Bracelet or bangles: wrapped around a visible wrist.
-- Use true-to-life scale for the customer's body, correct perspective, natural contact shadows, and highlights that match the light already in IMAGE 1. It must look worn, not pasted on.
-
-IF THE NEEDED BODY PART IS NOT VISIBLE (neck, ears, hand or wrist): do not invent, redraw or extend the body. Return only a short, polite text telling the customer which photo to upload instead.
-
-OUTPUT: one photorealistic image that is IMAGE 1, unchanged except for the added jewellery. No text, border or watermark.`;
 }
 
 /** Downloads a product photo from a trusted host only: no redirects, a time limit, a size cap, and it must really be an image. */
@@ -84,7 +48,7 @@ async function generateWith(
   modelName: string,
   selfie: { mimeType: string; data: string },
   product: { mimeType: string; data: string },
-  category: string | null,
+  prompt: string,
   timeoutMs: number
 ): Promise<{ image: GeneratedImage | null; text: string | null }> {
   const interaction = await ai.interactions.create(
@@ -93,7 +57,7 @@ async function generateWith(
       input: [
         { type: 'image', mime_type: selfie.mimeType, data: selfie.data },
         { type: 'image', mime_type: product.mimeType, data: product.data },
-        { type: 'text', text: compositePrompt(category) },
+        { type: 'text', text: prompt },
       ],
       // JPEG at 1K keeps the JSON reply well under Vercel's ~4.5MB response limit (a 2K PNG can exceed it).
       response_format: { type: 'image', mime_type: 'image/jpeg', image_size: '1K' },
@@ -125,6 +89,9 @@ export async function POST(req: Request) {
     const selfie = formData.get('selfie');
     const productImageUrl = formData.get('productImageUrl');
     const category = formData.get('category');
+    const productTitle = formData.get('productTitle');
+    // Outfit adjustment is opt-in per request and can be switched off for everyone with TRY_ON_ADJUST_OUTFIT=off
+    const wantsAdjustment = formData.get('adjustOutfit') === '1' && process.env.TRY_ON_ADJUST_OUTFIT !== 'off';
 
     if (!(selfie instanceof File)) return jsonError('A selfie image is required.', 400);
     if (typeof productImageUrl !== 'string' || !productImageUrl) return jsonError('A product image URL is required.', 400);
@@ -172,6 +139,9 @@ export async function POST(req: Request) {
 
     const ai = new GoogleGenAI({ apiKey });
     const categoryName = typeof category === 'string' && category.trim() ? category.trim() : null;
+    const zone = resolveZone(categoryName, typeof productTitle === 'string' ? productTitle : null);
+    const adjustOutfit = wantsAdjustment && zone.adjustLabel !== null;
+    const prompt = buildTryOnPrompt({ zone: zone.zone, piece: sanitizePiece(categoryName), adjustOutfit });
 
     // Primary model, then ONE retry on the backup if it is overloaded, rate limited, retired or too slow.
     const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -186,7 +156,7 @@ export async function POST(req: Request) {
       const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
       if (failures.length > 0 && remaining < MIN_RETRY_MS) break;
       try {
-        result = await generateWith(ai, modelName, selfieInline, productImage, categoryName, Math.min(GEMINI_TIMEOUT_MS, remaining));
+        result = await generateWith(ai, modelName, selfieInline, productImage, prompt, Math.min(GEMINI_TIMEOUT_MS, remaining));
         break;
       } catch (err) {
         const failure = classifyGeminiError(err);
@@ -209,11 +179,17 @@ export async function POST(req: Request) {
       return jsonError('Something went wrong generating your try-on. Please try again.', 500);
     }
 
+    // The model says "CANNOT_FIT: <reason>" when it can't (or must not) do the try-on; show our own fixed message for it.
+    const refusal = parseCannotFit(result.text);
+    if (refusal) return NextResponse.json(cannotFitResponse(refusal, zone, adjustOutfit), { status: 422 });
     if (!result.image) {
-      return jsonError(result.text || 'Could not generate a try-on for that photo. Please try a clearer one.', 422);
+      return NextResponse.json(
+        { error: 'Could not generate a try-on for that photo. Please try a clearer one.', code: 'NO_IMAGE', suggestModel: true },
+        { status: 422 }
+      );
     }
 
-    return NextResponse.json({ image: `data:${result.image.mimeType};base64,${result.image.data}` });
+    return NextResponse.json({ image: `data:${result.image.mimeType};base64,${result.image.data}`, adjusted: adjustOutfit });
   } catch (err) {
     console.error('Try-on generation error:', err);
     return jsonError('Something went wrong generating your try-on. Please try again.', 500);

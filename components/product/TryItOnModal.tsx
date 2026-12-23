@@ -140,6 +140,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultImage, setResultImage] = useState<string | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
+  const [resultHint, setResultHint] = useState(false);
+  const [adjustOutfit, setAdjustOutfit] = useState(true);
+  const [resultAdjusted, setResultAdjusted] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
@@ -190,6 +193,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setSelfieFile(file);
     setResultImage(null);
     setResultError(null);
+    setResultHint(false);
     const reader = new FileReader();
     reader.onload = () => setSelfiePreview(reader.result as string);
     reader.readAsDataURL(file);
@@ -276,6 +280,8 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setSelfiePreview(null);
     setResultImage(null);
     setResultError(null);
+    setResultHint(false);
+    setResultAdjusted(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
@@ -289,6 +295,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setSelfiePreview(model.imageUrl);
     setSelfieFile(null);
     setResultError(null);
+    setResultHint(false);
     setIsLoadingModel(true);
 
     try {
@@ -318,24 +325,46 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setIsProcessing(true);
     setResultImage(null);
     setResultError(null);
+    setResultHint(false);
+    setResultAdjusted(false);
+
+    // Preset models are already bare, so only a customer's own photo ever needs the outfit adjustment
+    const sendAdjust = adjustOutfit && !selectedModelId && tryOnZone.adjustLabel !== null;
 
     try {
       const formData = new FormData();
       formData.append('selfie', await downscaleImage(selfieFile));
       formData.append('productImageUrl', productImageUrl);
+      formData.append('productTitle', productTitle.slice(0, 200));
       if (category) formData.append('category', category);
+      if (sendAdjust) formData.append('adjustOutfit', '1');
 
-      const res = await fetch('/api/try-on', { method: 'POST', body: formData });
-      const data = await res.json();
+      // A little longer than the server's own 60s ceiling, so the server's message wins when it has one
+      const res = await fetch('/api/try-on', { method: 'POST', body: formData, signal: AbortSignal.timeout(75_000) });
+      const data = await res.json().catch(() => null); // proxies can answer with HTML (e.g. 413 / 504)
 
       if (!res.ok || !data?.image) {
-        throw new Error(data?.error || 'Could not generate your try-on. Please try again.');
+        setResultHint(Boolean(data?.suggestModel));
+        throw new Error(
+          data?.error ||
+            (res.status === 413
+              ? 'That photo is too large. Please use a smaller photo.'
+              : res.status === 504
+                ? 'The try-on took too long. Please try again.'
+                : 'Could not generate your try-on. Please try again.')
+        );
       }
 
       setResultImage(data.image as string);
+      setResultAdjusted(sendAdjust && data.adjusted === true);
       showToast('Your try-on is ready!', 'success');
     } catch (err) {
-      const message = (err instanceof Error && err.message) || 'Could not generate your try-on. Please try again.';
+      const message =
+        err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')
+          ? 'The try-on took too long. Please try again.'
+          : err instanceof TypeError
+            ? 'Network problem. Please check your connection and try again.'
+            : (err instanceof Error && err.message) || 'Could not generate your try-on. Please try again.';
       setResultError(message);
       showToast(message, 'error');
     } finally {
@@ -512,6 +541,21 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             </div>
           )}
 
+          {tryOnZone.adjustLabel && !selectedModelId && !resultImage && !isProcessing && !isCameraOpen && (
+            <label className="flex items-start gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={adjustOutfit}
+                onChange={(e) => setAdjustOutfit(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#B99A62] flex-shrink-0"
+              />
+              <span className="font-body-sm text-body-sm text-primary">
+                {tryOnZone.adjustLabel}
+                <span className="block text-outline">Only that part changes. Everything else stays as in your photo.</span>
+              </span>
+            </label>
+          )}
+
           <div className="flex items-center gap-2 text-outline">
             <span className="material-symbols-outlined text-[16px]">privacy_tip</span>
             <p className="font-body-sm text-body-sm">Your photo is used only for this preview and isn&apos;t stored.</p>
@@ -520,7 +564,12 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
           {resultError && (
             <div className="flex items-start gap-2 bg-error-container/40 border border-error/30 rounded-xl p-3">
               <span className="material-symbols-outlined text-error text-[18px] flex-shrink-0">error</span>
-              <p className="font-body-sm text-body-sm text-primary">{resultError}</p>
+              <div className="space-y-1">
+                <p className="font-body-sm text-body-sm text-primary">{resultError}</p>
+                {resultHint && hasModels && (
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">Or pick one of our models above to see the piece right away.</p>
+                )}
+              </div>
             </div>
           )}
 
@@ -529,6 +578,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
               <span className="material-symbols-outlined text-secondary text-[18px] flex-shrink-0">check_circle</span>
               <p className="font-body-sm text-body-sm text-primary">
                 Here&apos;s how {productTitle} looks on {selectedModelId ? 'our model' : 'you'}!
+                {resultAdjusted && (
+                  <span className="block text-on-surface-variant">If your outfit covered the area, we adjusted it for a clear view of the jewellery.</span>
+                )}
               </p>
             </div>
           )}
