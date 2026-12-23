@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/lib/context/ToastContext';
 import { getTryOnZone, type TryOnModel } from '@/lib/tryOnModels';
+import { getOutfitsForZone } from '@/lib/tryOnOutfits';
 
 interface TryItOnModalProps {
   isOpen: boolean;
@@ -41,7 +42,7 @@ const STAGES = [
 ];
 
 /** Animated "AI is working" state: shimmering selfie, scan line, sparkles, staged messages and an eased progress bar. */
-function TryOnLoader({ selfiePreview, productImageUrl }: { selfiePreview: string | null; productImageUrl: string }) {
+function TryOnLoader({ selfiePreview, productImageUrl, withOutfit }: { selfiePreview: string | null; productImageUrl: string; withOutfit: boolean }) {
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -52,7 +53,8 @@ function TryOnLoader({ selfiePreview, productImageUrl }: { selfiePreview: string
 
   // Eases toward 92% so the bar keeps moving but never claims to be finished early
   const progress = Math.round(92 * (1 - Math.exp(-seconds / 14)));
-  const stage = [...STAGES].reverse().find((s) => seconds >= s.at) ?? STAGES[0];
+  const stages = withOutfit ? STAGES.map((s) => (s.at === 9 ? { ...s, icon: 'checkroom', text: 'Dressing you in your chosen outfit' } : s)) : STAGES;
+  const stage = [...stages].reverse().find((s) => seconds >= s.at) ?? stages[0];
 
   return (
     <div className="space-y-4" role="status" aria-live="polite">
@@ -143,6 +145,11 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const [resultHint, setResultHint] = useState(false);
   const [adjustOutfit, setAdjustOutfit] = useState(true);
   const [resultAdjusted, setResultAdjusted] = useState(false);
+  const [selectedOutfitId, setSelectedOutfitId] = useState<string | null>(null);
+  const [resultOutfitId, setResultOutfitId] = useState<string | null>(null);
+  const [processingWithOutfit, setProcessingWithOutfit] = useState(false);
+  // Only outfits whose picture actually loads are offered
+  const [availableOutfitIds, setAvailableOutfitIds] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [isLoadingModel, setIsLoadingModel] = useState(false);
@@ -177,6 +184,10 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const tryOnZone = getTryOnZone(category, productTitle);
   const visibleModelCount = tryOnZone.models.filter((m) => availableModelIds.includes(m.id)).length;
   const hasModels = visibleModelCount > 0;
+  const zoneOutfits = getOutfitsForZone(tryOnZone.zone);
+  const visibleOutfits = zoneOutfits.filter((o) => availableOutfitIds.includes(o.id));
+  const isOwnPhoto = Boolean(selfiePreview) && !selectedModelId;
+  const activeOutfit = isOwnPhoto ? (visibleOutfits.find((o) => o.id === selectedOutfitId) ?? null) : null;
 
   const stopCamera = () => {
     cameraRequestRef.current += 1;
@@ -282,6 +293,8 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setResultError(null);
     setResultHint(false);
     setResultAdjusted(false);
+    setResultOutfitId(null);
+    setSelectedOutfitId(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
@@ -327,9 +340,12 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     setResultError(null);
     setResultHint(false);
     setResultAdjusted(false);
+    setResultOutfitId(null);
+    const sendOutfitId = activeOutfit?.id ?? null;
+    setProcessingWithOutfit(sendOutfitId !== null);
 
     // Preset models are already bare, so only a customer's own photo ever needs the outfit adjustment
-    const sendAdjust = adjustOutfit && !selectedModelId && tryOnZone.adjustLabel !== null;
+    const sendAdjust = adjustOutfit && !sendOutfitId && !selectedModelId && tryOnZone.adjustLabel !== null;
 
     try {
       const formData = new FormData();
@@ -337,6 +353,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
       formData.append('productImageUrl', productImageUrl);
       formData.append('productTitle', productTitle.slice(0, 200));
       if (category) formData.append('category', category);
+      if (sendOutfitId) formData.append('outfitId', sendOutfitId);
       if (sendAdjust) formData.append('adjustOutfit', '1');
 
       // A little longer than the server's own 60s ceiling, so the server's message wins when it has one
@@ -357,6 +374,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
 
       setResultImage(data.image as string);
       setResultAdjusted(sendAdjust && data.adjusted === true);
+      setResultOutfitId(sendOutfitId);
       showToast('Your try-on is ready!', 'success');
     } catch (err) {
       const message =
@@ -370,6 +388,14 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleChangeLook = () => {
+    setResultImage(null);
+    setResultError(null);
+    setResultHint(false);
+    setResultAdjusted(false);
+    setResultOutfitId(null);
   };
 
   const handleDownload = () => {
@@ -406,7 +432,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
         <div className="p-5 sm:p-6 space-y-5">
           {/* Upload / Preview Area */}
           {isProcessing ? (
-            <TryOnLoader selfiePreview={selfiePreview} productImageUrl={productImageUrl} />
+            <TryOnLoader selfiePreview={selfiePreview} productImageUrl={productImageUrl} withOutfit={processingWithOutfit} />
           ) : isCameraOpen ? (
             <div className="space-y-2">
               <div className="relative aspect-square w-full rounded-xl overflow-hidden border border-secondary/40 bg-black">
@@ -508,6 +534,72 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             </div>
           )}
 
+          {/* Loads each outfit picture once, so only outfits that really exist are offered */}
+          <div className="hidden" aria-hidden="true">
+            {zoneOutfits.map((o) => (
+              <img
+                key={o.id}
+                src={o.imageUrl}
+                alt=""
+                onLoad={() => setAvailableOutfitIds((ids) => (ids.includes(o.id) ? ids : [...ids, o.id]))}
+              />
+            ))}
+          </div>
+
+          {isOwnPhoto && visibleOutfits.length > 0 && !resultImage && !isProcessing && !isCameraOpen && (
+            <div className="space-y-3">
+              <div>
+                <p className="font-label-md text-label-md uppercase tracking-wider text-primary">Choose your look</p>
+                <p className="font-body-sm text-body-sm text-outline">
+                  Optional. Wear one of our outfits so the jewellery shows beautifully.
+                </p>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-1 snap-x [scrollbar-width:thin]" role="radiogroup" aria-label="Outfit">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!activeOutfit}
+                  onClick={() => setSelectedOutfitId(null)}
+                  className={`snap-start flex-shrink-0 w-[88px] text-center ${activeOutfit ? 'opacity-80 hover:opacity-100' : ''}`}
+                >
+                  <span
+                    className={`flex h-[88px] w-[88px] items-center justify-center rounded-xl border-2 bg-surface-container-low transition-colors ${
+                      activeOutfit ? 'border-transparent hover:border-secondary/50' : 'border-secondary'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[30px] text-secondary">checkroom</span>
+                  </span>
+                  <span className="mt-1 block font-label-sm text-label-sm text-primary">My outfit</span>
+                </button>
+                {visibleOutfits.map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={activeOutfit?.id === o.id}
+                    aria-label={o.label}
+                    onClick={() => setSelectedOutfitId(o.id)}
+                    className={`snap-start flex-shrink-0 w-[88px] text-center ${activeOutfit && activeOutfit.id !== o.id ? 'opacity-80 hover:opacity-100' : ''}`}
+                  >
+                    <span
+                      className={`relative block h-[88px] w-[88px] overflow-hidden rounded-xl border-2 transition-colors ${
+                        activeOutfit?.id === o.id ? 'border-secondary' : 'border-transparent hover:border-secondary/50'
+                      }`}
+                    >
+                      <img src={o.imageUrl} alt={o.alt} className="h-full w-full object-cover" />
+                      {activeOutfit?.id === o.id && (
+                        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-secondary text-surface">
+                          <span className="material-symbols-outlined text-[14px]">check</span>
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1 block font-label-sm text-label-sm text-primary">{o.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!resultImage && !isProcessing && (
             <div className={hasModels ? 'space-y-3' : 'hidden'}>
               <div className="flex items-center gap-3">
@@ -541,7 +633,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
             </div>
           )}
 
-          {tryOnZone.adjustLabel && !selectedModelId && !resultImage && !isProcessing && !isCameraOpen && (
+          {tryOnZone.adjustLabel && !activeOutfit && !selectedModelId && !resultImage && !isProcessing && !isCameraOpen && (
             <label className="flex items-start gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -578,6 +670,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
               <span className="material-symbols-outlined text-secondary text-[18px] flex-shrink-0">check_circle</span>
               <p className="font-body-sm text-body-sm text-primary">
                 Here&apos;s how {productTitle} looks on {selectedModelId ? 'our model' : 'you'}!
+                {resultOutfitId && (
+                  <span className="block text-on-surface-variant">Styled with the {zoneOutfits.find((o) => o.id === resultOutfitId)?.label ?? 'chosen'} outfit.</span>
+                )}
                 {resultAdjusted && (
                   <span className="block text-on-surface-variant">If your outfit covered the area, we adjusted it for a clear view of the jewellery.</span>
                 )}
@@ -586,6 +681,7 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
           )}
 
           {resultImage ? (
+            <div className="space-y-3">
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 type="button"
@@ -603,6 +699,17 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
                 <span className="material-symbols-outlined text-[18px]">refresh</span>
                 Try Another Photo
               </button>
+            </div>
+            {isOwnPhoto && visibleOutfits.length > 0 && (
+              <button
+                type="button"
+                onClick={handleChangeLook}
+                className="w-full flex items-center justify-center gap-2 py-2 font-label-md text-label-md uppercase tracking-wider text-secondary hover:text-primary transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]">checkroom</span>
+                Try a different look
+              </button>
+            )}
             </div>
           ) : (
             <button

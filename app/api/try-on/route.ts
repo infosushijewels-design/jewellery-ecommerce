@@ -11,6 +11,7 @@ import {
   trustedImageHosts,
   type GeminiFailure,
 } from '@/lib/tryOnSecurity';
+import { findOutfit } from '@/lib/tryOnOutfits';
 import { buildTryOnPrompt, cannotFitResponse, parseCannotFit, resolveZone, sanitizePiece } from '@/lib/tryOnPrompt';
 
 // Image generation is slower than the old JSON-only analysis call, so this stays close to the platform ceiling.
@@ -42,6 +43,10 @@ async function fetchProductImage(url: URL) {
 
 type GeneratedImage = { mimeType: string; data: string };
 
+// Outfit pictures never change, so each server instance downloads one only once.
+const outfitImageCache = new Map<string, { mimeType: string; data: string }>();
+
+
 /** Asks one model to generate the composite, giving up after GEMINI_TIMEOUT_MS. */
 async function generateWith(
   ai: GoogleGenAI,
@@ -49,7 +54,8 @@ async function generateWith(
   selfie: { mimeType: string; data: string },
   product: { mimeType: string; data: string },
   prompt: string,
-  timeoutMs: number
+  timeoutMs: number,
+  outfit: { mimeType: string; data: string } | null = null
 ): Promise<{ image: GeneratedImage | null; text: string | null }> {
   const interaction = await ai.interactions.create(
     {
@@ -57,6 +63,7 @@ async function generateWith(
       input: [
         { type: 'image', mime_type: selfie.mimeType, data: selfie.data },
         { type: 'image', mime_type: product.mimeType, data: product.data },
+        ...(outfit ? [{ type: 'image' as const, mime_type: outfit.mimeType, data: outfit.data }] : []),
         { type: 'text', text: prompt },
       ],
       // JPEG at 1K keeps the JSON reply well under Vercel's ~4.5MB response limit (a 2K PNG can exceed it).
@@ -90,6 +97,7 @@ export async function POST(req: Request) {
     const productImageUrl = formData.get('productImageUrl');
     const category = formData.get('category');
     const productTitle = formData.get('productTitle');
+    const outfitId = formData.get('outfitId');
     // Outfit adjustment is opt-in per request and can be switched off for everyone with TRY_ON_ADJUST_OUTFIT=off
     const wantsAdjustment = formData.get('adjustOutfit') === '1' && process.env.TRY_ON_ADJUST_OUTFIT !== 'off';
 
@@ -140,8 +148,30 @@ export async function POST(req: Request) {
     const ai = new GoogleGenAI({ apiKey });
     const categoryName = typeof category === 'string' && category.trim() ? category.trim() : null;
     const zone = resolveZone(categoryName, typeof productTitle === 'string' ? productTitle : null);
-    const adjustOutfit = wantsAdjustment && zone.adjustLabel !== null;
-    const prompt = buildTryOnPrompt({ zone: zone.zone, piece: sanitizePiece(categoryName), adjustOutfit });
+    // A ready-made outfit is chosen by id from our own list, and replaces the "adjust my outfit" option
+    let outfit = null;
+    if (typeof outfitId === 'string' && outfitId) {
+      outfit = findOutfit(outfitId, zone.zone);
+      if (!outfit) return jsonError('That outfit is not available for this piece.', 400);
+    }
+    const adjustOutfit = !outfit && wantsAdjustment && zone.adjustLabel !== null;
+    const prompt = buildTryOnPrompt({ zone: zone.zone, piece: sanitizePiece(categoryName), adjustOutfit, withOutfit: outfit !== null });
+
+    let outfitImage: { mimeType: string; data: string } | null = null;
+    if (outfit) {
+      outfitImage = outfitImageCache.get(outfit.id) ?? null;
+      if (!outfitImage) {
+        try {
+          const outfitUrl = resolveTrustedImageUrl(outfit.imageUrl, new URL(req.url).origin, trustedImageHosts(process.env));
+          if (!outfitUrl) throw new Error('Outfit URL not trusted');
+          outfitImage = await fetchProductImage(outfitUrl);
+          outfitImageCache.set(outfit.id, outfitImage);
+        } catch (err) {
+          console.error('Try-on: outfit image unavailable:', err);
+          return jsonError('We could not load that outfit. Please keep your own outfit or try again.', 502);
+        }
+      }
+    }
 
     // Primary model, then ONE retry on the backup if it is overloaded, rate limited, retired or too slow.
     const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -156,7 +186,7 @@ export async function POST(req: Request) {
       const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
       if (failures.length > 0 && remaining < MIN_RETRY_MS) break;
       try {
-        result = await generateWith(ai, modelName, selfieInline, productImage, prompt, Math.min(GEMINI_TIMEOUT_MS, remaining));
+        result = await generateWith(ai, modelName, selfieInline, productImage, prompt, Math.min(GEMINI_TIMEOUT_MS, remaining), outfitImage);
         break;
       } catch (err) {
         const failure = classifyGeminiError(err);
@@ -189,7 +219,7 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ image: `data:${result.image.mimeType};base64,${result.image.data}`, adjusted: adjustOutfit });
+    return NextResponse.json({ image: `data:${result.image.mimeType};base64,${result.image.data}`, adjusted: adjustOutfit, outfit: outfit?.id ?? null });
   } catch (err) {
     console.error('Try-on generation error:', err);
     return jsonError('Something went wrong generating your try-on. Please try again.', 500);

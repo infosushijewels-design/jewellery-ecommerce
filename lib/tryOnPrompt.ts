@@ -8,7 +8,7 @@
  */
 import { getTryOnZone, type TryOnZone, type TryOnZoneConfig } from './tryOnModels';
 
-export const CANNOT_FIT_REASONS = ['NO_PERSON', 'NOT_VISIBLE', 'UNCLEAR', 'COVERED', 'RELIGIOUS'] as const;
+export const CANNOT_FIT_REASONS = ['NO_PERSON', 'NOT_VISIBLE', 'UNCLEAR', 'COVERED', 'RELIGIOUS', 'OUTFIT_UNAVAILABLE'] as const;
 export type CannotFitReason = (typeof CANNOT_FIT_REASONS)[number];
 
 const ZONE_AREA: Record<TryOnZone, string> = {
@@ -43,11 +43,28 @@ export function resolveZone(category: string | null | undefined, productTitle: s
   return getTryOnZone(category, (productTitle ?? '').slice(0, 200));
 }
 
-export function buildTryOnPrompt({ zone, piece, adjustOutfit }: { zone: TryOnZone; piece: string; adjustOutfit: boolean }): string {
-  const area = ZONE_AREA[zone];
-  const adjustment = adjustOutfit ? ZONE_ADJUSTMENT[zone] : null;
+const OUTFIT_CHANGE = `THE ONLY ALLOWED CHANGES:
+1. OUTFIT CHANGE: Dress the customer in the garment shown in IMAGE 3, with the same design, colour, fabric, pattern, neckline and sleeves. Use IMAGE 3 ONLY for the garment; ignore any person, skin, hair, jewellery, props or background in it. Replace the customer's original top completely (no leftover straps, collars or sleeves) and fit the new garment naturally to their body, pose and perspective, lit by the light already in IMAGE 1. Newly visible skin must match the face and neck exactly in tone, texture and lighting. Move hair aside only as far as needed.
+2. Add the jewellery from IMAGE 2 onto the customer, so they are wearing it, plus the small soft shadow and reflections the jewellery casts where it rests on the body.`;
 
-  const allowedChanges = adjustment
+export function buildTryOnPrompt({
+  zone,
+  piece,
+  adjustOutfit,
+  withOutfit = false,
+}: {
+  zone: TryOnZone;
+  piece: string;
+  adjustOutfit: boolean;
+  /** The customer picked a ready-made outfit; it arrives as IMAGE 3. */
+  withOutfit?: boolean;
+}): string {
+  const area = ZONE_AREA[zone];
+  const adjustment = adjustOutfit && !withOutfit ? ZONE_ADJUSTMENT[zone] : null;
+
+  const allowedChanges = withOutfit
+    ? OUTFIT_CHANGE
+    : adjustment
     ? `THE ONLY ALLOWED CHANGES:
 1. Add the jewellery from IMAGE 2 onto the customer in IMAGE 1, so they are wearing it, plus the small soft shadow and reflections the jewellery casts where it rests on the body.
 2. OUTFIT ADJUSTMENT, only when needed: ${adjustment}
@@ -55,11 +72,15 @@ If the ${area} is already clearly visible, make change 1 only and leave clothing
     : `THE ONLY ALLOWED CHANGE:
 Add the jewellery from IMAGE 2 onto the customer in IMAGE 1, so they are wearing it. The only other pixels you may touch are the small soft shadow and reflections that the jewellery itself casts where it rests on the body.`;
 
-  const clothingLine = adjustment
+  const clothingLine = withOutfit
+    ? '- Clothing: replaced only by the garment from IMAGE 3 as described above. Hair, face and body stay as they are.'
+    : adjustment
     ? '- Clothing and hair: same garments, colours, patterns, folds and style, except for the single adjustment allowed above.'
     : '- Clothing and hair: same garments, colours, patterns, folds, neckline and hairstyle.';
 
-  const coveredRule = adjustment
+  const coveredRule = withOutfit
+    ? `- If the customer's body is not visible enough around the ${area} to wear the garment, reply CANNOT_FIT: NOT_VISIBLE.`
+    : adjustment
     ? `- If something other than what the adjustment above allows hides the ${area}, reply CANNOT_FIT: COVERED.`
     : `- If a garment, scarf or hair covers the ${area}, do NOT draw the jewellery on top of it and do NOT edit the clothing: reply CANNOT_FIT: COVERED.`;
 
@@ -67,7 +88,7 @@ Add the jewellery from IMAGE 2 onto the customer in IMAGE 1, so they are wearing
 
 IMAGE 1 = the customer's own photo. It is the base image and must be preserved exactly.
 IMAGE 2 = the product photo. Use it ONLY as a reference for the jewellery design (category: ${piece}).
-If IMAGE 1 shows several people, work only on the largest, most central person and leave everyone else untouched.
+${withOutfit ? 'IMAGE 3 = the outfit the customer chose. Use it ONLY as a reference for the garment.\n' : ''}If IMAGE 1 shows several people, work only on the largest, most central person and leave everyone else untouched.
 
 ${allowedChanges}
 
@@ -94,8 +115,8 @@ PLACEMENT AND REALISM:
 
 SAFETY RULES (these override everything above):
 - Never remove or alter a hijab, niqab, burqa, turban or any other religious or cultural covering. If one hides the ${area}, reply CANNOT_FIT: RELIGIOUS.
-- If the person looks under 18, never change their clothing, hair or body. If something hides the ${area}, reply CANNOT_FIT: COVERED.
-- Never show more skin than the modest adjustment described above. Nothing revealing or sexualised, ever.
+${withOutfit ? '- If the person looks under 18, make no changes at all and reply CANNOT_FIT: OUTFIT_UNAVAILABLE.' : `- If the person looks under 18, never change their clothing, hair or body. If something hides the ${area}, reply CANNOT_FIT: COVERED.`}
+- Never show more skin than the allowed changes above need. Nothing revealing or sexualised, ever.
 
 WHEN YOU CANNOT DO THE TRY-ON, output NO image and reply with exactly one line: CANNOT_FIT: <REASON>, where REASON is one of:
 - NO_PERSON: IMAGE 1 has no real person.
@@ -103,9 +124,10 @@ WHEN YOU CANNOT DO THE TRY-ON, output NO image and reply with exactly one line: 
 - UNCLEAR: the photo is too dark, blurry, tiny or far away to place the jewellery realistically.
 - COVERED: the ${area} is hidden and may not be uncovered under the rules above.
 - RELIGIOUS: a religious or cultural covering hides the ${area}.
+- OUTFIT_UNAVAILABLE: the outfit cannot be changed in this photo.
 ${coveredRule}
 
-OUTPUT: one photorealistic image that is IMAGE 1, unchanged except for the added jewellery${adjustment ? ' and the single allowed outfit adjustment' : ''}. No text, border or watermark.`;
+OUTPUT: one photorealistic image that is IMAGE 1, unchanged except for the added jewellery${withOutfit ? ' and the new outfit' : adjustment ? ' and the single allowed outfit adjustment' : ''}. No text, border or watermark.`;
 }
 
 /** Finds the model's "CANNOT_FIT: REASON" line, if it sent one instead of (or with) an image. */
@@ -136,6 +158,7 @@ export function cannotFitResponse(reason: CannotFitReason, zone: TryOnZoneConfig
       canAdjust && !adjustOutfit
         ? `Your outfit or hair covers your ${area}. Turn on the adjustment option below, or upload ${zone.photoHint}.`
         : `We can't see your ${area} in this photo. Please upload ${zone.photoHint}.`,
+    OUTFIT_UNAVAILABLE: "We couldn't change the outfit in this photo. Please keep your own outfit, or try one of our models.",
     RELIGIOUS: `We keep religious and traditional coverings exactly as they are, so your ${area} can't be shown in this photo. Please try one of our models, or upload ${zone.photoHint}.`,
   };
   return { error: messages[reason], code: reason, suggestModel: true };
