@@ -211,7 +211,7 @@ export async function POST(req: Request) {
 
     // The model says "CANNOT_FIT: <reason>" when it can't (or must not) do the try-on; show our own fixed message for it.
     const refusal = parseCannotFit(result.text);
-    if (refusal) return NextResponse.json(cannotFitResponse(refusal, zone, adjustOutfit), { status: 422 });
+    if (refusal) return NextResponse.json(cannotFitResponse(refusal, zone), { status: 422 });
     if (!result.image) {
       return NextResponse.json(
         { error: 'Could not generate a try-on for that photo. Please try a clearer one.', code: 'NO_IMAGE', suggestModel: true },

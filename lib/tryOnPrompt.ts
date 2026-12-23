@@ -7,6 +7,7 @@
  * so the server can show a clear, fixed message instead of whatever free text the model wrote.
  */
 import { getTryOnZone, type TryOnZone, type TryOnZoneConfig } from './tryOnModels';
+import { getOutfitsForZone } from './tryOnOutfits';
 
 export const CANNOT_FIT_REASONS = ['NO_PERSON', 'NOT_VISIBLE', 'UNCLEAR', 'COVERED', 'RELIGIOUS', 'OUTFIT_UNAVAILABLE'] as const;
 export type CannotFitReason = (typeof CANNOT_FIT_REASONS)[number];
@@ -147,16 +148,17 @@ export interface TryOnRefusal {
 }
 
 /** Fixed customer-facing messages, so raw model text is never shown. */
-export function cannotFitResponse(reason: CannotFitReason, zone: TryOnZoneConfig, adjustOutfit: boolean): TryOnRefusal {
+export function cannotFitResponse(reason: CannotFitReason, zone: TryOnZoneConfig): TryOnRefusal {
   const area = ZONE_AREA[zone.zone];
   const canAdjust = ZONE_ADJUSTMENT[zone.zone] !== null;
+  const hasOutfits = getOutfitsForZone(zone.zone).length > 0;
   const messages: Record<CannotFitReason, string> = {
     NO_PERSON: "We couldn't find a person in that photo. Please upload a clear photo of yourself.",
     NOT_VISIBLE: `We couldn't see your ${area} clearly. Please upload ${zone.photoHint}.`,
     UNCLEAR: 'That photo is too dark, blurry or far away. Please upload a clearer, closer photo.',
     COVERED:
-      canAdjust && !adjustOutfit
-        ? `Your outfit or hair covers your ${area}. Turn on the adjustment option below, or upload ${zone.photoHint}.`
+      canAdjust && hasOutfits
+        ? `Your outfit or hair covers your ${area}. Please choose one of our outfits, or upload ${zone.photoHint}.`
         : `We can't see your ${area} in this photo. Please upload ${zone.photoHint}.`,
     OUTFIT_UNAVAILABLE: "We couldn't change the outfit in this photo. Please keep your own outfit, or try one of our models.",
     RELIGIOUS: `We keep religious and traditional coverings exactly as they are, so your ${area} can't be shown in this photo. Please try one of our models, or upload ${zone.photoHint}.`,

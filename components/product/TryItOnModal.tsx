@@ -143,7 +143,6 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
   const [resultImage, setResultImage] = useState<string | null>(null);
   const [resultError, setResultError] = useState<string | null>(null);
   const [resultHint, setResultHint] = useState(false);
-  const [adjustOutfit, setAdjustOutfit] = useState(true);
   const [resultAdjusted, setResultAdjusted] = useState(false);
   const [selectedOutfitId, setSelectedOutfitId] = useState<string | null>(null);
   const [resultOutfitId, setResultOutfitId] = useState<string | null>(null);
@@ -344,8 +343,9 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
     const sendOutfitId = activeOutfit?.id ?? null;
     setProcessingWithOutfit(sendOutfitId !== null);
 
-    // Preset models are already bare, so only a customer's own photo ever needs the outfit adjustment
-    const sendAdjust = adjustOutfit && !sendOutfitId && !selectedModelId && tryOnZone.adjustLabel !== null;
+    // The customer's own outfit is always adjusted automatically, but only where it hides the jewellery.
+    // Preset models are already bare, and a chosen outfit replaces the top, so neither needs it.
+    const sendAdjust = !sendOutfitId && !selectedModelId && tryOnZone.adjustLabel !== null;
 
     try {
       const formData = new FormData();
@@ -597,6 +597,11 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
                   </button>
                 ))}
               </div>
+              <p className="font-body-sm text-body-sm text-outline">
+                {activeOutfit
+                  ? `You'll wear the ${activeOutfit.label} outfit.`
+                  : "We'll keep your outfit and only open up the part that hides the jewellery."}
+              </p>
             </div>
           )}
 
@@ -631,21 +636,6 @@ export default function TryItOnModal({ isOpen, onClose, productTitle, productIma
                 ))}
               </div>
             </div>
-          )}
-
-          {tryOnZone.adjustLabel && !activeOutfit && !selectedModelId && !resultImage && !isProcessing && !isCameraOpen && (
-            <label className="flex items-start gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={adjustOutfit}
-                onChange={(e) => setAdjustOutfit(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#B99A62] flex-shrink-0"
-              />
-              <span className="font-body-sm text-body-sm text-primary">
-                {tryOnZone.adjustLabel}
-                <span className="block text-outline">Only that part changes. Everything else stays as in your photo.</span>
-              </span>
-            </label>
           )}
 
           <div className="flex items-center gap-2 text-outline">
